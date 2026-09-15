@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Job;
+use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+
+class JobController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $query = Job::with(['customer', 'property', 'technician']);
+        
+        if ($request->has('status')) {
+            $query->where('status', $request->input('status'));
+        }
+
+        return response()->json($query->get());
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'tenant_id' => 'required|uuid',
+            'customer_id' => 'required|uuid',
+            'property_id' => 'required|uuid',
+            'scheduled_start' => 'nullable|date',
+        ]);
+
+        $validated['status'] = 'draft';
+
+        $job = Job::create($validated);
+
+        return response()->json($job, 201);
+    }
+}
