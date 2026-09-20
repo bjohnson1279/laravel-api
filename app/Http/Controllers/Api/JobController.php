@@ -35,4 +35,19 @@ class JobController extends Controller
 
         return response()->json($job, 201);
     }
+
+    public function update(Request $request, $id)
+    {
+        $job = Job::findOrFail($id);
+        
+        $data = [];
+        if ($request->has('technicianId')) $data['technicianId'] = $request->input('technicianId');
+        if ($request->has('status')) $data['status'] = $request->input('status');
+
+        if (!empty($data)) {
+            $job->update($data);
+        }
+
+        return response()->json($job);
+    }
 }
