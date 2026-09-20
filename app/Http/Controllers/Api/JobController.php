@@ -32,6 +32,8 @@ class JobController extends Controller
         $validated['status'] = 'draft';
 
         $job = Job::create($validated);
+        
+        \App\Services\EventBus::broadcastEvent('job_created', $job->toArray());
 
         return response()->json($job, 201);
     }
@@ -46,6 +48,7 @@ class JobController extends Controller
 
         if (!empty($data)) {
             $job->update($data);
+            \App\Services\EventBus::broadcastEvent('job_updated', $job->toArray());
         }
 
         return response()->json($job);

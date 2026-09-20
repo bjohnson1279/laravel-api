@@ -34,6 +34,8 @@ class TechnicianController extends Controller
             'currentLocationLng' => $request->lng,
         ]);
         
+        \App\Services\EventBus::broadcastEvent('technician_location_updated', $tech->toArray());
+
         return response()->json($tech);
     }
 }

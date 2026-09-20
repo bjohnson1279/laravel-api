@@ -21,13 +21,15 @@ class TwilioWebhookController extends Controller
             ->first();
 
         if ($customerPhone && $customerPhone->customer && $customerPhone->customer->user) {
-            ContactLog::create([
+            $log = ContactLog::create([
                 'tenantId' => $customerPhone->customer->user->tenantId,
                 'customerId' => $customerPhone->customerId,
                 'channel' => 'SMS',
                 'direction' => 'INBOUND',
                 'summary' => "Received SMS: {$body}"
             ]);
+            
+            \App\Services\EventBus::broadcastEvent('sms_received', $log->toArray());
         }
 
         $twiml = new MessagingResponse();

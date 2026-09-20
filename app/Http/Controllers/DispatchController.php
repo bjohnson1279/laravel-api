@@ -136,4 +136,27 @@ class DispatchController extends Controller
             'distance' => $minDistance,
         ]);
     }
+
+    public function autoSchedule(Request $request) {
+        $unassignedJobs = \Illuminate\Support\Facades\DB::table('jobs')->whereNull('technician_id')->where('status', 'draft')->get();
+        $techs = \Illuminate\Support\Facades\DB::table('technicians')->where('status', 'available')->get();
+        $schedule = [];
+        foreach ($unassignedJobs as $idx => $job) {
+            $tech_id = count($techs) > 0 ? $techs[$idx % count($techs)]->id : null;
+            $schedule[] = ['jobId' => $job->id, 'technicianId' => $tech_id, 'estimatedDriveTimeMins' => 15];
+        }
+        return response()->json($schedule);
+    }
+
+    public function commitSchedule(Request $request) {
+        $schedule = $request->input('schedule', []);
+        foreach ($schedule as $item) {
+            if (!empty($item['technicianId'])) {
+                \Illuminate\Support\Facades\DB::table('jobs')
+                    ->where('id', $item['jobId'])
+                    ->update(['technician_id' => $item['technicianId'], 'status' => 'scheduled']);
+            }
+        }
+        return response()->json(['success' => true]);
+    }
 }
