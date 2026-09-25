@@ -82,5 +82,13 @@ Route::prefix('v1')->group(function () {
     
     Route::get('/properties/{id}/photos', [PropertyController::class, 'getPhotos']);
     Route::post('/properties/{id}/photos', [PropertyController::class, 'uploadPhoto']);
+
+    // Marketing Routes
+    Route::get('/marketing/campaigns', [\App\Http\Controllers\MarketingController::class, 'getCampaigns']);
+    Route::post('/marketing/campaigns', [\App\Http\Controllers\MarketingController::class, 'createCampaign']);
+
+    // Inventory Routes
+    Route::get('/inventory/items', [\App\Http\Controllers\InventoryController::class, 'getItems']);
+    Route::post('/inventory/items', [\App\Http\Controllers\InventoryController::class, 'createItem']);
 });
 
