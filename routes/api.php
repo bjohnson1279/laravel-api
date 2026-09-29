@@ -25,6 +25,7 @@ use App\Domains\Comms\Controllers\TwilioWebhookController;
 use App\Domains\Sales\Controllers\CanvassController;
 use App\Domains\Sales\Controllers\AgreementController;
 use App\Domains\Sales\Controllers\MarketingController;
+use App\Domains\Sales\Controllers\TerritoryController;
 
 // HR Domain
 use App\Domains\HR\Controllers\HrController;
@@ -58,8 +59,17 @@ Route::prefix('v1')->group(function () {
     Route::get('/hr/onboarding/{userId}/tasks', [HrController::class, 'onboardingTasks']);
     Route::post('/hr/onboarding/upload', [HrController::class, 'uploadDocument']);
 
-    // Sales (Canvass)
+    // Sales (Canvass & Territories)
     Route::get('/sales/pins', [CanvassController::class, 'pins']);
+    Route::get('/sales/territories', [TerritoryController::class, 'index']);
+    Route::get('/sales/territories/{id}', [TerritoryController::class, 'show']);
+    Route::post('/sales/territories', [TerritoryController::class, 'store']);
+    Route::put('/sales/territories/{id}', [TerritoryController::class, 'update']);
+    Route::delete('/sales/territories/{id}', [TerritoryController::class, 'destroy']);
+    Route::get('/sales/territories/{id}/analytics', [TerritoryController::class, 'getAnalytics']);
+    Route::get('/sales/territories/compliance/do-not-knock', [TerritoryController::class, 'getDoNotKnock']);
+    Route::post('/sales/territories/compliance/do-not-knock', [TerritoryController::class, 'storeDoNotKnock']);
+    Route::delete('/sales/territories/compliance/do-not-knock/{id}', [TerritoryController::class, 'destroyDoNotKnock']);
 
     // Analytics
     Route::get('/analytics/dashboard', [AnalyticsController::class, 'dashboard']);
