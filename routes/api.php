@@ -104,7 +104,9 @@ Route::prefix('v1')->group(function () {
     Route::get('/marketing/campaigns', [MarketingController::class, 'getCampaigns']);
     Route::post('/marketing/campaigns', [MarketingController::class, 'createCampaign']);
 
-    // Inventory Routes
+    // Inventory & Chemical Routes
     Route::get('/inventory/items', [InventoryController::class, 'getItems']);
     Route::post('/inventory/items', [InventoryController::class, 'createItem']);
+    Route::post('/inventory/chemical-logs', [InventoryController::class, 'recordChemicalApplication']);
+    Route::get('/inventory/epa-report', [InventoryController::class, 'getEpaComplianceReport']);
 });
