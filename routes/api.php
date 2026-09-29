@@ -1,17 +1,37 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\JobController;
-use App\Http\Controllers\Api\ContractController;
-use App\Http\Controllers\Api\CustomerController;
-use App\Http\Controllers\Api\TechnicianController;
-use App\Http\Controllers\Api\HrController;
-use App\Http\Controllers\Api\CanvassController;
-use App\Http\Controllers\Api\AnalyticsController;
-use App\Http\Controllers\Api\TwilioWebhookController;
-use App\Http\Controllers\Api\EventController;
-use App\Http\Controllers\FinanceController;
-use App\Http\Controllers\DispatchController;
+
+// Dispatch Domain
+use App\Domains\Dispatch\Controllers\JobController;
+use App\Domains\Dispatch\Controllers\TechnicianController;
+use App\Domains\Dispatch\Controllers\DispatchController;
+use App\Domains\Dispatch\Controllers\InventoryController;
+
+// CRM Domain
+use App\Domains\CRM\Controllers\CustomerController;
+use App\Domains\CRM\Controllers\ContractController;
+use App\Domains\CRM\Controllers\PropertyController;
+
+// Billing Domain
+use App\Domains\Billing\Controllers\FinanceController;
+use App\Domains\Billing\Controllers\StripeWebhookController;
+
+// Comms Domain
+use App\Domains\Comms\Controllers\EventController;
+use App\Domains\Comms\Controllers\TwilioWebhookController;
+
+// Sales Domain
+use App\Domains\Sales\Controllers\CanvassController;
+use App\Domains\Sales\Controllers\AgreementController;
+use App\Domains\Sales\Controllers\MarketingController;
+
+// HR Domain
+use App\Domains\HR\Controllers\HrController;
+
+// Analytics Domain
+use App\Domains\Analytics\Controllers\AnalyticsController;
+
 Route::get('/events', [EventController::class, 'stream']);
 
 Route::prefix('v1')->group(function () {
@@ -70,25 +90,21 @@ Route::prefix('v1')->group(function () {
     // Webhooks
     Route::post('/webhooks/twilio/sms', [TwilioWebhookController::class, 'handleInboundSms']);
     Route::post('/webhooks/twilio/voice-gather', [TwilioWebhookController::class, 'handleVoiceGather']);
-});
 
-use App\Http\Controllers\AgreementController;
-use App\Http\Controllers\Api\PropertyController;
-
-Route::prefix('v1')->group(function () {
+    // Agreements
     Route::post('/agreements', [AgreementController::class, 'generate']);
     Route::post('/agreements/{id}/sign', [AgreementController::class, 'sign']);
     Route::get('/agreements/{id}/download', [AgreementController::class, 'download']);
     
+    // Properties
     Route::get('/properties/{id}/photos', [PropertyController::class, 'getPhotos']);
     Route::post('/properties/{id}/photos', [PropertyController::class, 'uploadPhoto']);
 
     // Marketing Routes
-    Route::get('/marketing/campaigns', [\App\Http\Controllers\MarketingController::class, 'getCampaigns']);
-    Route::post('/marketing/campaigns', [\App\Http\Controllers\MarketingController::class, 'createCampaign']);
+    Route::get('/marketing/campaigns', [MarketingController::class, 'getCampaigns']);
+    Route::post('/marketing/campaigns', [MarketingController::class, 'createCampaign']);
 
     // Inventory Routes
-    Route::get('/inventory/items', [\App\Http\Controllers\InventoryController::class, 'getItems']);
-    Route::post('/inventory/items', [\App\Http\Controllers\InventoryController::class, 'createItem']);
+    Route::get('/inventory/items', [InventoryController::class, 'getItems']);
+    Route::post('/inventory/items', [InventoryController::class, 'createItem']);
 });
-

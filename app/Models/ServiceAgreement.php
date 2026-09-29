@@ -10,9 +10,9 @@ class ServiceAgreement extends Model
 {
     use HasFactory, HasUuids;
 
-    protected  = 'service_agreements';
+    protected $table = 'service_agreements';
 
-    protected  = [
+    protected $fillable = [
         'tenant_id',
         'customer_id',
         'property_id',
@@ -25,7 +25,7 @@ class ServiceAgreement extends Model
         'signed_at',
     ];
 
-    protected  = [
+    protected $casts = [
         'start_date' => 'date',
         'recurring_amount' => 'decimal:2',
         'signature_data' => 'array',

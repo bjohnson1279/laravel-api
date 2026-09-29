@@ -8,9 +8,10 @@ use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 class Kernel extends ConsoleKernel
 {
     protected $commands = [
-        \App\Console\Commands\ProcessNotificationQueue::class,
-        \App\Console\Commands\CalculateHealthScores::class,
-        \App\Console\Commands\GenerateRecurringJobs::class,
+        \App\Domains\Comms\Commands\ProcessNotificationQueue::class,
+        \App\Domains\CRM\Commands\CalculateHealthScores::class,
+        \App\Domains\Dispatch\Commands\GenerateRecurringJobs::class,
+        \App\Domains\Billing\Commands\AutoChargeRecurringContracts::class,
     ];
 
     protected function schedule(Schedule $schedule)
