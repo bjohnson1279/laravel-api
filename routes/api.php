@@ -75,6 +75,7 @@ Route::prefix('v1')->group(function () {
 
     // Analytics
     Route::get('/analytics/dashboard', [AnalyticsController::class, 'dashboard']);
+    Route::get('/analytics/pest-risk/climate', [PestRiskController::class, 'getClimate']);
     Route::get('/analytics/pest-risk/heatmap', [PestRiskController::class, 'getHeatmap']);
     Route::get('/analytics/pest-risk/{propertyId}', [PestRiskController::class, 'getPropertyRisk']);
     Route::post('/analytics/pest-risk/recalculate', [PestRiskController::class, 'recalculate']);

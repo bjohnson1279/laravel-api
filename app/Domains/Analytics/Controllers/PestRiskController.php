@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use App\Domains\Analytics\Services\ClimateService;
 
 class PestRiskController extends Controller
 {
@@ -74,22 +75,47 @@ class PestRiskController extends Controller
             $chemicalDecayFactor = 1.55;
         }
 
-        // 3. Seasonal & climate factor
+        $lat = $property->lat ? (float) $property->lat : 39.7817;
+        $lng = $property->lng ? (float) $property->lng : -89.6501;
+
+        // 3. Live Climate API integration & Seasonal vector
         $currentMonth = $now->month;
         $seasonal = $this->getSeasonalVector($currentMonth);
         $seasonalVector = $seasonal['vector'];
-        $weatherFactor = $seasonal['factor'];
-        $weatherSummary = 'Seasonal ambient baseline';
+        $seasonalFactor = $seasonal['factor'];
 
-        if ($latestLog && is_array($latestLog->weather_conditions)) {
-            $wc = $latestLog->weather_conditions;
-            if (isset($wc['humidity']) && floatval($wc['humidity']) > 70) {
-                $weatherFactor *= 1.15;
-                $weatherSummary = "High humidity ({$wc['humidity']}%) accelerating reproductive cycles";
-            } elseif (isset($wc['temperature']) && floatval($wc['temperature']) > 85) {
-                $weatherFactor *= 1.20;
-                $weatherSummary = "High heat index ({$wc['temperature']}°F) driving subterranean emergence";
-            }
+        $climate = ClimateService::getClimateData($lat, $lng);
+
+        $weatherFactor = $seasonalFactor;
+        $weatherSummary = sprintf(
+            "Live Climate (%s): %.1f°F, %.0f%% humidity, %s",
+            $climate['source'],
+            $climate['temperature'],
+            $climate['relativeHumidity'],
+            $climate['conditionSummary']
+        );
+
+        if ($climate['relativeHumidity'] >= 70) {
+            $weatherFactor *= 1.18;
+            $weatherSummary .= ' | High humidity accelerating pest emergence';
+        } elseif ($climate['relativeHumidity'] <= 35) {
+            $weatherFactor *= 1.05;
+            $weatherSummary .= ' | Low humidity driving pests to indoor water sources';
+        }
+
+        if ($climate['temperature'] >= 85) {
+            $weatherFactor *= 1.22;
+            $weatherSummary .= ' | High heat index driving subterranean swarming';
+        } elseif ($climate['temperature'] <= 50) {
+            $weatherFactor *= 1.15;
+            $weatherSummary .= ' | Low outdoor temp driving rodent/roach intrusion';
+        } else {
+            $weatherFactor *= 1.10;
+        }
+
+        if ($climate['precipitation'] >= 0.20) {
+            $chemicalDecayFactor *= 1.25;
+            $weatherSummary .= sprintf(" | Rainfall (%.2f in) degrading exterior barrier", $climate['precipitation']);
         }
 
         // 4. Target pest & severity
@@ -144,9 +170,6 @@ class PestRiskController extends Controller
             $upsellRecommendation = 'Quarterly Interior/Exterior Pest Defense Bundle with Rodent Bait Station Upgrade.';
         }
 
-        $lat = $property->lat ? (float) $property->lat : 39.7817;
-        $lng = $property->lng ? (float) $property->lng : -89.6501;
-
         // Persist score
         PropertyPestRiskScore::create([
             'tenant_id' => $tenantId,
@@ -184,8 +207,25 @@ class PestRiskController extends Controller
                 'lastChemicalUsed' => $chemicalName,
                 'weatherConditionSummary' => $weatherSummary,
                 'propertyVulnerability' => 'Standard perimeter',
+                'temperature' => $climate['temperature'],
+                'humidity' => $climate['relativeHumidity'],
+                'precipitation' => $climate['precipitation'],
+                'windSpeed' => $climate['windSpeed'],
+                'climateSource' => $climate['source'],
             ],
         ];
+    }
+
+    /**
+     * GET /api/v1/analytics/pest-risk/climate
+     */
+    public function getClimate(Request $request): JsonResponse
+    {
+        $lat = $request->query('lat') !== null ? (float) $request->query('lat') : 39.7817;
+        $lng = $request->query('lng') !== null ? (float) $request->query('lng') : -89.6501;
+
+        $climate = ClimateService::getClimateData($lat, $lng);
+        return response()->json($climate);
     }
 
     /**
