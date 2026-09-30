@@ -33,6 +33,7 @@ use App\Domains\HR\Controllers\HrController;
 
 // Analytics Domain
 use App\Domains\Analytics\Controllers\AnalyticsController;
+use App\Domains\Analytics\Controllers\PestRiskController;
 
 Route::get('/events', [EventController::class, 'stream']);
 
@@ -74,6 +75,10 @@ Route::prefix('v1')->group(function () {
 
     // Analytics
     Route::get('/analytics/dashboard', [AnalyticsController::class, 'dashboard']);
+    Route::get('/analytics/pest-risk/heatmap', [PestRiskController::class, 'getHeatmap']);
+    Route::get('/analytics/pest-risk/{propertyId}', [PestRiskController::class, 'getPropertyRisk']);
+    Route::post('/analytics/pest-risk/recalculate', [PestRiskController::class, 'recalculate']);
+
 
     // Finance Routes
     Route::prefix('finance')->group(function () {
