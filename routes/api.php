@@ -20,6 +20,7 @@ use App\Domains\Billing\Controllers\StripeWebhookController;
 // Comms Domain
 use App\Domains\Comms\Controllers\EventController;
 use App\Domains\Comms\Controllers\TwilioWebhookController;
+use App\Domains\Comms\Controllers\ChatController;
 
 // Sales Domain
 use App\Domains\Sales\Controllers\CanvassController;
@@ -119,4 +120,14 @@ Route::prefix('v1')->group(function () {
     Route::post('/inventory/items', [InventoryController::class, 'createItem']);
     Route::post('/inventory/chemical-logs', [InventoryController::class, 'recordChemicalApplication']);
     Route::get('/inventory/epa-report', [InventoryController::class, 'getEpaComplianceReport']);
+
+    // Live Chat & Comms Routes
+    Route::get('/comms/chat/conversations', [ChatController::class, 'getConversations']);
+    Route::post('/comms/chat/conversations', [ChatController::class, 'createConversation']);
+    Route::get('/comms/chat/conversations/{id}', [ChatController::class, 'getConversation']);
+    Route::patch('/comms/chat/conversations/{id}', [ChatController::class, 'updateConversation']);
+    Route::put('/comms/chat/conversations/{id}', [ChatController::class, 'updateConversation']);
+    Route::post('/comms/chat/conversations/{id}/messages', [ChatController::class, 'sendMessage']);
+    Route::get('/comms/chat/canned-responses', [ChatController::class, 'getCannedResponses']);
+    Route::post('/comms/chat/canned-responses', [ChatController::class, 'createCannedResponse']);
 });
