@@ -56,6 +56,10 @@ Route::prefix('v1')->middleware(['throttle:100,15', \App\Http\Middleware\UsageMe
     Route::post('/surveys', [\App\Http\Controllers\Api\SurveyController::class, 'store']);
     Route::post('/surveys/{id}/respond', [\App\Http\Controllers\Api\SurveyController::class, 'respond']);
 
+    // Booking
+    Route::get('/booking/slots', [\App\Http\Controllers\Api\BookingController::class, 'slots']);
+    Route::post('/booking', [\App\Http\Controllers\Api\BookingController::class, 'store']);
+
     // Technicians
     Route::get('/technicians', [TechnicianController::class, 'index']);
     Route::get('/technicians/{id}/schedule', [TechnicianController::class, 'schedule']);
