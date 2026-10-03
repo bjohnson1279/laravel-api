@@ -49,6 +49,13 @@ Route::prefix('v1')->middleware(['throttle:100,15', \App\Http\Middleware\UsageMe
     Route::get('/customers', [CustomerController::class, 'index']);
     Route::get('/customers/{id}', [CustomerController::class, 'show']);
 
+    // Surveys
+    Route::get('/surveys/nps-dashboard', [\App\Http\Controllers\Api\SurveyController::class, 'npsDashboard']);
+    Route::get('/surveys', [\App\Http\Controllers\Api\SurveyController::class, 'index']);
+    Route::get('/surveys/{id}', [\App\Http\Controllers\Api\SurveyController::class, 'show']);
+    Route::post('/surveys', [\App\Http\Controllers\Api\SurveyController::class, 'store']);
+    Route::post('/surveys/{id}/respond', [\App\Http\Controllers\Api\SurveyController::class, 'respond']);
+
     // Technicians
     Route::get('/technicians', [TechnicianController::class, 'index']);
     Route::get('/technicians/{id}/schedule', [TechnicianController::class, 'schedule']);
