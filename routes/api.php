@@ -42,7 +42,10 @@ Route::prefix('v1')->middleware(['throttle:100,15', \App\Http\Middleware\UsageMe
         return response()->json(['status' => 'ok', 'service' => 'laravel-api']);
     });
 
+    Route::get('/jobs/calendar', [JobController::class, 'calendar']);
     Route::apiResource('jobs', JobController::class)->only(['index', 'store', 'update']);
+    Route::post('/jobs/{id}/clock-in', [JobController::class, 'clockIn']);
+    Route::post('/jobs/{id}/clock-out', [JobController::class, 'clockOut']);
     Route::apiResource('contracts', ContractController::class)->only(['index', 'store']);
 
     // Customers
@@ -86,6 +89,8 @@ Route::prefix('v1')->middleware(['throttle:100,15', \App\Http\Middleware\UsageMe
 
     // Analytics
     Route::get('/analytics/dashboard', [AnalyticsController::class, 'dashboard']);
+    Route::get('/analytics/labor-costs', [AnalyticsController::class, 'laborCosts']);
+    Route::get('/analytics/reports/export', [AnalyticsController::class, 'exportReport']);
     Route::get('/analytics/pest-risk/climate', [PestRiskController::class, 'getClimate']);
     Route::get('/analytics/pest-risk/heatmap', [PestRiskController::class, 'getHeatmap']);
     Route::get('/analytics/pest-risk/{propertyId}', [PestRiskController::class, 'getPropertyRisk']);

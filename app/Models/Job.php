@@ -23,12 +23,20 @@ class Job extends Model
         'status',
         'scheduled_start',
         'scheduled_end',
+        'actual_arrival',
+        'actual_departure',
+        'drive_time_minutes',
+        'on_site_time_minutes',
         'required_skills',
     ];
 
     protected $casts = [
         'scheduled_start' => 'datetime',
         'scheduled_end' => 'datetime',
+        'actual_arrival' => 'datetime',
+        'actual_departure' => 'datetime',
+        'drive_time_minutes' => 'integer',
+        'on_site_time_minutes' => 'integer',
         'required_skills' => 'array',
     ];
 

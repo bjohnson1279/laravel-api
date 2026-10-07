@@ -9,6 +9,7 @@ class Kernel extends ConsoleKernel
 {
     protected $commands = [
         \App\Domains\Comms\Commands\ProcessNotificationQueue::class,
+        \App\Domains\Comms\Commands\GeneratePreVisitNotifications::class,
         \App\Domains\CRM\Commands\CalculateHealthScores::class,
         \App\Domains\Dispatch\Commands\GenerateRecurringJobs::class,
         \App\Domains\Billing\Commands\AutoChargeRecurringContracts::class,
@@ -17,6 +18,7 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule)
     {
         $schedule->command('notifications:process')->everyMinute();
+        $schedule->command('notifications:pre-visit')->hourly();
         $schedule->command('health-scores:calculate')->daily();
         $schedule->command('jobs:generate')->daily();
     }
