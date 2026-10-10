@@ -28,6 +28,7 @@ class Job extends Model
         'drive_time_minutes',
         'on_site_time_minutes',
         'required_skills',
+        'warranty_policy_id',
     ];
 
     protected $casts = [

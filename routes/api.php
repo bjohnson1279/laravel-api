@@ -38,6 +38,7 @@ use App\Domains\Analytics\Controllers\PestRiskController;
 Route::get('/events', [EventController::class, 'stream']);
 
 Route::prefix('v1')->middleware(['throttle:100,15', \App\Http\Middleware\UsageMetering::class, \App\Http\Middleware\AuditMiddleware::class])->group(function () {
+    Route::match(['get', 'post'], '/callbacks/{path?}', [\App\Domains\CRM\Controllers\CallbackController::class, 'handle'])->where('path', '.*');
     Route::get('/health', function () {
         return response()->json(['status' => 'ok', 'service' => 'laravel-api']);
     });
