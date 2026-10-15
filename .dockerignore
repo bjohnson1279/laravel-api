@@ -1,0 +1,7 @@
+vendor
+.git
+.env
+.env.*
+*.log
+storage
+bootstrap/cache

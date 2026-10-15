@@ -12,7 +12,7 @@ class AuditMiddleware
         $response = $next($request);
         try {
             if (in_array($request->method(), ['POST', 'PUT', 'PATCH', 'DELETE'])) {
-                if ($request->is('api/*') && !$request->is('api/auth/*') && !$request->is('api/health')) {
+                if ($request->is('api/*') && !$request->is('api/auth/*') && !$request->is('api/v1/auth/*') && !$request->is('api/health')) {
                     $tenantId = $request->user() ? $request->user()->tenant_id : '00000000-0000-0000-0000-000000000000';
                     $actorId = $request->user() ? $request->user()->id : null;
                     $actorRole = $request->user() ? $request->user()->role : null;

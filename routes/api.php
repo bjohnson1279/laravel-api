@@ -39,6 +39,12 @@ Route::get('/events', [EventController::class, 'stream']);
 
 Route::prefix('v1')->middleware(['throttle:100,15', \App\Http\Middleware\UsageMetering::class, \App\Http\Middleware\AuditMiddleware::class])->group(function () {
     Route::match(['get', 'post'], '/callbacks/{path?}', [\App\Domains\CRM\Controllers\CallbackController::class, 'handle'])->where('path', '.*');
+    Route::match(['get', 'post'], '/inspections/{path?}', [\App\Domains\CRM\Controllers\InspectionController::class, 'handle'])->where('path', '.*');
+    Route::match(['get', 'post'], '/commercial/{path?}', [\App\Domains\CRM\Controllers\CommercialController::class, 'handle'])->where('path', '.*');
+    Route::match(['get', 'post'], '/profitability/{path?}', [\App\Domains\CRM\Controllers\ProfitabilityController::class, 'handle'])->where('path', '.*');
+    Route::match(['get', 'post'], '/recurring/{path?}', [\App\Domains\CRM\Controllers\RecurringController::class, 'handle'])->where('path', '.*');
+    Route::match(['get', 'post'], '/devices/{path?}', [\App\Domains\CRM\Controllers\DeviceController::class, 'handle'])->where('path', '.*');
+    Route::match(['get', 'post'], '/catalog/{path?}', [\App\Domains\CRM\Controllers\CatalogController::class, 'handle'])->where('path', '.*');
     Route::get('/health', function () {
         return response()->json(['status' => 'ok', 'service' => 'laravel-api']);
     });
@@ -154,3 +160,6 @@ Route::prefix('v1')->middleware(['throttle:100,15', \App\Http\Middleware\UsageMe
     Route::get('/comms/chat/canned-responses', [ChatController::class, 'getCannedResponses']);
     Route::post('/comms/chat/canned-responses', [ChatController::class, 'createCannedResponse']);
 });
+
+Route::post('/v1/auth/login', [\App\Http\Controllers\Api\AuthController::class, 'login'])->middleware('throttle:10,15');
+Route::get('/v1/auth/me', [\App\Http\Controllers\Api\AuthController::class, 'me']);

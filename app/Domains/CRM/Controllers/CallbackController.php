@@ -9,7 +9,7 @@ use Illuminate\Database\QueryException;
 
 class CallbackController extends Controller
 {
-    private function actor(Request $request): array
+    public function actor(Request $request): array
     {
         $secret = getenv('JWT_SECRET');
         abort_unless($secret, 503, 'Callback authentication is not configured');

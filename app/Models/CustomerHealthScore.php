@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasCanonicalSchema;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
 class CustomerHealthScore extends Model
 {
+    use HasCanonicalSchema;
     protected $table = 'customer_health_scores';
     public $timestamps = false;
     protected $guarded = [];

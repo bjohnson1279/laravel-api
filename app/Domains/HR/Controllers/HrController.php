@@ -13,9 +13,9 @@ use Illuminate\Support\Facades\Storage;
 
 class HrController extends Controller
 {
-    public function staff()
+    public function staff(Request $request)
     {
-        $staff = User::where('role', '!=', 'CUSTOMER')
+        $staff = User::where('tenant_id',$request->attributes->get('tenant_id'))->where('role', '!=', 'CUSTOMER')
             ->with(['certifications.course', 'commissions'])
             ->orderBy('email', 'asc')
             ->get();
@@ -23,27 +23,29 @@ class HrController extends Controller
         return response()->json($staff);
     }
 
-    public function courses()
+    public function courses(Request $request)
     {
-        return response()->json(TrainingCourse::all());
+        return response()->json(TrainingCourse::where('tenant_id',$request->attributes->get('tenant_id'))->get());
     }
 
     public function certifications(Request $request)
     {
+        $tenant = $request->attributes->get('tenant_id');
+        abort_unless(User::where('id',$request->userId)->where('tenant_id',$tenant)->exists() && TrainingCourse::where('id',$request->courseId)->where('tenant_id',$tenant)->exists(),404,'User or course not found');
         $cert = EmployeeCertification::create([
-            'userId' => $request->userId,
-            'courseId' => $request->courseId,
-            'completedAt' => now(),
-            'expiresAt' => $request->expiresAt ? \Carbon\Carbon::parse($request->expiresAt) : null,
+            'user_id' => $request->userId,
+            'course_id' => $request->courseId,
+            'completed_at' => now(),
+            'expires_at' => $request->expiresAt ? \Carbon\Carbon::parse($request->expiresAt) : null,
             'status' => 'active'
         ]);
         
         return response()->json($cert->load('course'), 201);
     }
 
-    public function onboardingTasks($userId)
+    public function onboardingTasks(Request $request, $userId)
     {
-        $tasks = EmployeeOnboardingTask::where('userId', $userId)
+        $tasks = EmployeeOnboardingTask::where('user_id', $userId)->whereHas('user',fn($q)=>$q->where('tenant_id',$request->attributes->get('tenant_id')))
             ->with(['checklist', 'documents'])
             ->get();
             
@@ -56,18 +58,21 @@ class HrController extends Controller
             'file' => 'required|file'
         ]);
 
+        $tenant = $request->attributes->get('tenant_id');
+        abort_unless(User::where('id',$request->userId)->where('tenant_id',$tenant)->exists(),404,'User not found');
+        abort_if($request->taskId && !EmployeeOnboardingTask::where('id',$request->taskId)->where('user_id',$request->userId)->exists(),404,'Task not found');
         $path = $request->file('file')->store('uploads', 'local');
 
         $document = EmployeeDocument::create([
-            'userId' => $request->userId,
-            'taskId' => $request->taskId ?: null,
-            'documentType' => $request->documentType,
-            'filePath' => storage_path('app/' . $path)
+            'user_id' => $request->userId,
+            'task_id' => $request->taskId ?: null,
+            'document_type' => $request->documentType,
+            'file_path' => storage_path('app/' . $path)
         ]);
 
         if ($request->taskId) {
             EmployeeOnboardingTask::where('id', $request->taskId)
-                ->update(['status' => 'completed', 'completedAt' => now()]);
+                ->update(['status' => 'completed', 'completed_at' => now()]);
         }
 
         return response()->json(['success' => true, 'document' => $document], 201);

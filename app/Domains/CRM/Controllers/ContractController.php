@@ -8,9 +8,9 @@ use Illuminate\Http\Request;
 
 class ContractController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $contracts = ServiceContract::all();
+        $contracts = ServiceContract::where('tenant_id',$request->attributes->get('tenant_id'))->get();
         return response()->json($contracts);
     }
 
@@ -25,6 +25,11 @@ class ContractController extends Controller
             'recurring_amount' => 'nullable|numeric'
         ]);
 
+        $tenant = $request->attributes->get('tenant_id');
+        abort_unless(in_array($request->attributes->get('user_role'),['SUPER_ADMIN','MANAGER'],true),403,'Insufficient permissions');
+        abort_unless(\App\Models\Customer::where('id',$validated['customer_id'])->whereHas('user',fn($q)=>$q->where('tenant_id',$tenant))->exists(),404,'Customer not found');
+        abort_unless(\App\Models\Property::where('id',$validated['property_id'])->where('customer_id',$validated['customer_id'])->exists(),404,'Property not found');
+        $validated['tenant_id']=$tenant;
         $contract = ServiceContract::create($validated);
         return response()->json($contract, 201);
     }

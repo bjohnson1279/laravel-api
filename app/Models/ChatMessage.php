@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasCanonicalSchema;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ChatMessage extends Model
 {
+    use HasCanonicalSchema;
     protected $table = 'chat_messages';
     protected $keyType = 'string';
     public $incrementing = false;

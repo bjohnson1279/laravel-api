@@ -15,11 +15,10 @@ use Carbon\Carbon;
 
 class ChatController extends Controller
 {
-    protected string $defaultTenantId = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
 
     protected function getTenantId(Request $request): string
     {
-        return $request->header('x-tenant-id') ?? $request->input('tenantId') ?? $this->defaultTenantId;
+        return $request->attributes->get('tenant_id');
     }
 
     /**
@@ -101,7 +100,7 @@ class ChatController extends Controller
             return response()->json(['error' => 'customerId is required'], 400);
         }
 
-        $customer = Customer::find($customerId);
+        $customer = Customer::whereHas('user', fn($q) => $q->where('tenant_id', $tenantId))->find($customerId);
         if (!$customer) {
             return response()->json(['error' => 'Customer not found'], 404);
         }
@@ -193,7 +192,7 @@ class ChatController extends Controller
         $conv->last_message_at = Carbon::now();
         $conv->status = $conv->status === 'RESOLVED' ? 'OPEN' : $newStatus;
         if ($senderType === 'CSR' && $senderId && !$conv->assigned_csr_id) {
-            $conv->assigned_csr_id = $senderId;
+            $conv->assigned_csr_id = $request->attributes->get('user_id');
         }
         $conv->save();
 
@@ -231,6 +230,7 @@ class ChatController extends Controller
         }
         if ($request->has('assignedCsrId') || $request->has('assigned_csr_id')) {
             $conv->assigned_csr_id = $request->input('assignedCsrId', $request->input('assigned_csr_id'));
+            abort_if($conv->assigned_csr_id && !\App\Models\User::where('id',$conv->assigned_csr_id)->where('tenant_id',$tenantId)->whereIn('role',['SUPER_ADMIN','MANAGER','CUSTOMER_SERVICE_REP'])->exists(),404,'Assignee not found');
         }
         if ($request->has('subject')) {
             $conv->subject = $request->input('subject');

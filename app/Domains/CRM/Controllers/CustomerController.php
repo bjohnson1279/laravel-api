@@ -10,21 +10,21 @@ class CustomerController extends Controller
 {
     public function index(Request $request)
     {
-        $customers = Customer::with(['user', 'properties'])->get();
+        $customers = Customer::whereHas('user', fn($q) => $q->where('tenant_id', $request->attributes->get('tenant_id')))->with(['user', 'properties'])->get();
         return response()->json($customers);
     }
 
-    public function show($id)
+    public function show(Request $request, $id)
     {
-        $customer = Customer::with([
+        $customer = Customer::whereHas('user', fn($q) => $q->where('tenant_id', $request->attributes->get('tenant_id')))->with([
             'user',
             'properties',
             'contracts',
             'jobs' => function ($query) {
-                $query->orderBy('scheduledStart', 'asc');
+                $query->orderBy('scheduled_start', 'asc');
             },
             'contactLogs' => function ($query) {
-                $query->with('user')->orderBy('chronologicalTimestamp', 'desc');
+                $query->with('user')->orderBy('chronological_timestamp', 'desc');
             },
             'internalNotes' => function ($query) {
                 $query->with('author')->orderBy('created_at', 'desc');

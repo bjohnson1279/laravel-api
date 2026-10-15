@@ -2,11 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasCanonicalSchema;
+
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Customer extends Model
 {
+    use HasCanonicalSchema;
+    protected $table = 'customers';
     use HasFactory;
     protected $guarded = [];
 
@@ -42,6 +46,6 @@ class Customer extends Model
 
     public function healthScore()
     {
-        return $this->hasOne(CustomerHealthScore::class);
+        return $this->hasMany(CustomerHealthScore::class);
     }
 }

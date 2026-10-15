@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasCanonicalSchema;
+
 use Illuminate\Database\Eloquent\Model;
 
 class CannedResponse extends Model
 {
+    use HasCanonicalSchema;
     protected $table = 'canned_responses';
     protected $keyType = 'string';
     public $incrementing = false;

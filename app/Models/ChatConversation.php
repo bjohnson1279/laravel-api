@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasCanonicalSchema;
+
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ChatConversation extends Model
 {
+    use HasCanonicalSchema;
     protected $table = 'chat_conversations';
     protected $keyType = 'string';
     public $incrementing = false;

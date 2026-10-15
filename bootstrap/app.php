@@ -10,7 +10,7 @@ if (class_exists('Illuminate\Foundation\Configuration\ApplicationBuilder')) {
             api: __DIR__.'/../routes/api.php',
         )
         ->withMiddleware(function (Middleware $middleware) {
-            //
+            $middleware->append(\App\Http\Middleware\AuthenticateSession::class);
         })
         ->withExceptions(function (Exceptions $exceptions) {
             //
