@@ -2,6 +2,8 @@
 
 namespace App\Domains\Sales\Controllers;
 
+use App\Http\Controllers\Controller;
+
 use App\Models\ServiceAgreement;
 use App\Models\ServiceContract;
 use App\Models\Job;

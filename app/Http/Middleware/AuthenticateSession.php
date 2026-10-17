@@ -16,7 +16,7 @@ class AuthenticateSession
         try {
             [$tenant, $id] = (new \App\Domains\CRM\Controllers\CallbackController)->actor($request);
             $claims = json_decode(base64_decode(strtr(explode('.', $request->bearerToken())[1], '-_', '+/')), true);
-            $user = DB::table('users')->select('id','tenant_id','role','email')->where('id',$id)->first();
+            $user = DB::connection('authentication')->table('users')->select('id','tenant_id','role','email')->where('id',$id)->first();
             abort_unless($user && $user->tenant_id === $tenant && $user->role === ($claims['role'] ?? null),401,'Session is no longer valid');
             $actor = ['id'=>$user->id, 'tenantId'=>$user->tenant_id, 'role'=>$user->role, 'email'=>$user->email];
             $request->attributes->set('actor', $actor);
@@ -32,6 +32,23 @@ class AuthenticateSession
         } catch (\Throwable $e) {
             return response()->json(['error'=>'Authentication unavailable'],503);
         }
-        return $next($request);
+        $run = function ($operation) use ($request) {
+            return DB::transaction(function () use ($request, $operation) {
+                if (DB::getDriverName() === 'pgsql') {
+                    if (getenv('DATABASE_ISOLATION_REQUIRED') === 'true') {
+                        $role = DB::selectOne('SELECT current_user AS name, rolsuper, rolbypassrls FROM pg_roles WHERE rolname=current_user');
+                        abort_unless($role->name === 'servicing_crm_runtime' && !$role->rolsuper && !$role->rolbypassrls,503,'Unsafe database role configuration');
+                    }
+                    DB::selectOne("SELECT set_config('app.jwt', ?, true)", [$request->bearerToken() ?? '']);
+                }
+                return $operation();
+            });
+        };
+        $response = $run(fn() => $next($request));
+        if ($response instanceof \Symfony\Component\HttpFoundation\StreamedResponse) {
+            $callback = $response->getCallback();
+            $response->setCallback(fn() => $run($callback));
+        }
+        return $response;
     }
 }

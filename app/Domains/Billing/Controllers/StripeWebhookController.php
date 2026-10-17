@@ -2,6 +2,8 @@
 
 namespace App\Domains\Billing\Controllers;
 
+use App\Http\Controllers\Controller;
+
 use Illuminate\Http\Request;
 use App\Domains\Billing\Services\StripeService;
 

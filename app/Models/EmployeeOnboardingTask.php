@@ -16,11 +16,15 @@ class EmployeeOnboardingTask extends Model
 
     public function checklist()
     {
-        return $this->belongsTo(OnboardingChecklist::class, 'checklistId');
+        return $this->belongsTo(OnboardingChecklist::class, 'checklist_id');
     }
 
     public function documents()
     {
-        return $this->hasMany(EmployeeDocument::class, 'taskId');
+        return $this->hasMany(EmployeeDocument::class, 'task_id');
+    }
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

@@ -19,6 +19,7 @@ class SessionSecurityTest extends TestCase
     }
     public function test_changed_database_role_invalidates_token(): void {
         putenv('JWT_SECRET=test-secret');
+        DB::shouldReceive('connection')->with('authentication')->andReturnSelf();
         DB::shouldReceive('table')->with('users')->andReturnSelf();
         DB::shouldReceive('select')->andReturnSelf(); DB::shouldReceive('where')->andReturnSelf();
         DB::shouldReceive('first')->andReturn((object)['id'=>'11111111-1111-4111-8111-111111111111','tenant_id'=>'22222222-2222-4222-8222-222222222222','role'=>'TECHNICIAN','email'=>'test@example.invalid']);
@@ -26,6 +27,7 @@ class SessionSecurityTest extends TestCase
     }
     public function test_technician_role_is_denied_staff_route(): void {
         putenv('JWT_SECRET=test-secret');
+        DB::shouldReceive('connection')->with('authentication')->andReturnSelf();
         DB::shouldReceive('table')->with('users')->andReturnSelf();
         DB::shouldReceive('select')->andReturnSelf(); DB::shouldReceive('where')->andReturnSelf();
         DB::shouldReceive('first')->andReturn((object)['id'=>'11111111-1111-4111-8111-111111111111','tenant_id'=>'22222222-2222-4222-8222-222222222222','role'=>'TECHNICIAN','email'=>'test@example.invalid']);

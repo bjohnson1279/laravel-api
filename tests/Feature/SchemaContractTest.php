@@ -44,4 +44,21 @@ class SchemaContractTest extends TestCase
         $this->expectExceptionMessage('Composite-key records must be changed through canonical SQL commands.');
         (new CatalogVersion)->save();
     }
+    public function test_employee_relationships_reference_canonical_columns(): void
+    {
+        $this->assertSame('user_id',(new \App\Models\EmployeeDocument)->user()->getForeignKeyName());
+        $task=new \App\Models\EmployeeOnboardingTask;
+        $this->assertSame('user_id',$task->user()->getForeignKeyName());
+        $this->assertSame('checklist_id',$task->checklist()->getForeignKeyName());
+        $this->assertSame('task_id',$task->documents()->getForeignKeyName());
+        $this->assertSame('course_id',(new \App\Models\EmployeeCertification)->course()->getForeignKeyName());
+        $this->assertSame('author_id',(new \App\Models\InternalNote)->author()->getForeignKeyName());
+    }
+
+    public function test_legacy_controllers_extend_the_application_base(): void
+    {
+        foreach ([\App\Domains\Billing\Controllers\FinanceController::class,\App\Domains\Billing\Controllers\StripeWebhookController::class,\App\Domains\Sales\Controllers\AgreementController::class,\App\Domains\Sales\Controllers\MarketingController::class] as $controller) {
+            $this->assertTrue(is_subclass_of($controller,\App\Http\Controllers\Controller::class));
+        }
+    }
 }

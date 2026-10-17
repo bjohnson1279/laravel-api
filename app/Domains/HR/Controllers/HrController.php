@@ -52,22 +52,36 @@ class HrController extends Controller
         return response()->json(['tasks' => $tasks]);
     }
 
+    public function downloadDocument(Request $request, string $id)
+    {
+        $doc=EmployeeDocument::where('id',$id)->whereHas('user',fn($q)=>$q->where('tenant_id',$request->attributes->get('tenant_id')))->first();
+        abort_unless($doc,404,'Document not found');
+        $file=realpath($doc->file_path); $allowed=false;
+        foreach ([storage_path('app/private/uploads'),storage_path('app/uploads')] as $root) {
+            $root=realpath($root);
+            if ($root && $file && str_starts_with($file,$root.DIRECTORY_SEPARATOR)) $allowed=true;
+        }
+        abort_unless($allowed && is_file($file),404,'Document not found');
+        return response()->download($file,basename($file),['Cache-Control'=>'no-store']);
+    }
+
     public function uploadDocument(Request $request)
     {
         $request->validate([
-            'file' => 'required|file'
+            'file' => 'required_without:document|nullable|file|max:10240',
+            'document' => 'required_without:file|nullable|file|max:10240'
         ]);
 
         $tenant = $request->attributes->get('tenant_id');
         abort_unless(User::where('id',$request->userId)->where('tenant_id',$tenant)->exists(),404,'User not found');
         abort_if($request->taskId && !EmployeeOnboardingTask::where('id',$request->taskId)->where('user_id',$request->userId)->exists(),404,'Task not found');
-        $path = $request->file('file')->store('uploads', 'local');
+        $path = ($request->file('document') ?? $request->file('file'))->store('uploads', 'local');
 
         $document = EmployeeDocument::create([
             'user_id' => $request->userId,
             'task_id' => $request->taskId ?: null,
             'document_type' => $request->documentType,
-            'file_path' => storage_path('app/' . $path)
+            'file_path' => Storage::disk('local')->path($path)
         ]);
 
         if ($request->taskId) {

@@ -12,7 +12,7 @@ class AuthController extends Controller
         abort_unless($secret,503,'Sign-in is not configured');
         $email=$request->input('email'); $password=$request->input('password');
         abort_unless(is_string($email) && is_string($password) && strlen($email)<=255 && strlen($password)<=1024,400,'Email and password are required');
-        $user=DB::table('users')->where('email',strtolower(trim($email)))->first();
+        $user=DB::connection('authentication')->table('users')->where('email',strtolower(trim($email)))->first();
         $hash=$user->password_hash ?? '';
         $valid=false;
         if (preg_match('/^pbkdf2_sha256:600000:([a-f0-9]{32}):([a-f0-9]{64})$/',$hash,$parts)) {

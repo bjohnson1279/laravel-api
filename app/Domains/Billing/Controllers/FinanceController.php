@@ -2,6 +2,8 @@
 
 namespace App\Domains\Billing\Controllers;
 
+use App\Http\Controllers\Controller;
+
 use App\Models\Quote;
 use App\Models\Payment;
 use App\Models\ErpSyncLog;
@@ -103,8 +105,8 @@ class FinanceController extends Controller
     public function createInvoice(Request $request): JsonResponse
     {
         $invoice = Invoice::create([
-            'jobId' => $request->jobId,
-            'totalAmount' => $request->totalAmount,
+            'job_id' => $request->jobId,
+            'total_amount' => $request->totalAmount,
             'status' => 'unpaid'
         ]);
 
@@ -127,7 +129,7 @@ class FinanceController extends Controller
         
         $mrr = 0;
         foreach ($contracts as $c) {
-            $amt = (float)($c->recurringAmount ?? 0);
+            $amt = (float)($c->recurring_amount ?? 0);
             switch ($c->cadence) {
                 case 'MONTHLY': $mrr += $amt; break;
                 case 'QUARTERLY': $mrr += ($amt / 3); break;

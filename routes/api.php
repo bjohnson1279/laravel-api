@@ -76,6 +76,7 @@ Route::prefix('v1')->middleware(['throttle:100,15', \App\Http\Middleware\UsageMe
     Route::patch('/technicians/{id}/location', [TechnicianController::class, 'updateLocation']);
 
     // HR
+    Route::get('/hr/documents/{id}/download', [HrController::class, 'downloadDocument']);
     Route::get('/hr/staff', [HrController::class, 'staff']);
     Route::get('/hr/courses', [HrController::class, 'courses']);
     Route::post('/hr/certifications', [HrController::class, 'certifications']);

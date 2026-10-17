@@ -13,4 +13,8 @@ class EmployeeDocument extends Model
     protected $table = 'employee_documents';
     use HasFactory;
     protected $guarded = [];
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
 }

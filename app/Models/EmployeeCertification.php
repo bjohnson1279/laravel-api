@@ -16,6 +16,6 @@ class EmployeeCertification extends Model
 
     public function course()
     {
-        return $this->belongsTo(TrainingCourse::class, 'courseId');
+        return $this->belongsTo(TrainingCourse::class, 'course_id');
     }
 }
