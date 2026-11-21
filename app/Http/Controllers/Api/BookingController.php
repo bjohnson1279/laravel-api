@@ -22,7 +22,7 @@ class BookingController extends Controller
         $endDt = $startDt->copy()->addHours(2);
         
         DB::statement('
-            INSERT INTO "Job" (id, tenant_id, customer_id, property_id, status, scheduled_start, scheduled_end, created_at, updated_at)
+            INSERT INTO jobs (id, tenant_id, customer_id, property_id, status, scheduled_start, scheduled_end, created_at, updated_at)
             VALUES (gen_random_uuid(), ?, ?, ?, \'scheduled\', ?, ?, NOW(), NOW())
         ', [
             $request->tenantId,

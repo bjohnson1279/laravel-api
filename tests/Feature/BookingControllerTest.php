@@ -47,7 +47,7 @@ class BookingControllerTest extends TestCase
         DB::shouldReceive('statement')
             ->once()
             ->with(
-                Mockery::on(fn($query) => str_contains($query, 'INSERT INTO "Job"')),
+                Mockery::on(fn($query) => str_contains($query, 'INSERT INTO jobs')),
                 Mockery::on(function ($bindings) use ($payload) {
                     return $bindings[0] === $payload['tenantId']
                         && $bindings[1] === $payload['customerId']

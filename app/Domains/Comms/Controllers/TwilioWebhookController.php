@@ -29,7 +29,11 @@ class TwilioWebhookController extends Controller
                 'summary' => "Received SMS: {$body}"
             ]);
             
-            \App\Services\EventBus::broadcastEvent('sms_received', $log->toArray());
+            \App\Domains\Comms\Services\EventBus::broadcastEvent(
+                'sms_received',
+                $log->toArray(),
+                $customerPhone->customer->user->tenantId ?? $customerPhone->customer->user->tenant_id ?? null
+            );
         }
 
         $twiml = new MessagingResponse();
