@@ -58,6 +58,8 @@ Route::prefix('v1')->middleware(['throttle:100,15', \App\Http\Middleware\UsageMe
     // Customers
     Route::get('/customers', [CustomerController::class, 'index']);
     Route::get('/customers/{id}', [CustomerController::class, 'show']);
+    Route::get('/customers/{id}/preferences', [CustomerController::class, 'getPreferences']);
+    Route::put('/customers/{id}/preferences', [CustomerController::class, 'updatePreferences']);
 
     // Surveys
     Route::get('/surveys/nps-dashboard', [\App\Http\Controllers\Api\SurveyController::class, 'npsDashboard']);
@@ -104,16 +106,15 @@ Route::prefix('v1')->middleware(['throttle:100,15', \App\Http\Middleware\UsageMe
     Route::get('/analytics/pest-risk/{propertyId}', [PestRiskController::class, 'getPropertyRisk']);
     Route::post('/analytics/pest-risk/recalculate', [PestRiskController::class, 'recalculate']);
 
-
     // Finance Routes
     Route::prefix('finance')->group(function () {
         Route::get('/quotes', [FinanceController::class, 'getQuotes']);
         Route::post('/quotes', [FinanceController::class, 'createQuote']);
         Route::patch('/quotes/{quote}/accept', [FinanceController::class, 'acceptQuote']);
-        
+
         Route::post('/payments', [FinanceController::class, 'recordPayment']);
         Route::post('/integrations/erp/sync', [FinanceController::class, 'triggerErpSync']);
-        
+
         Route::get('/invoices', [FinanceController::class, 'getInvoices']);
         Route::post('/invoices', [FinanceController::class, 'createInvoice']);
         Route::patch('/invoices/{invoice}/status', [FinanceController::class, 'markInvoicePaid']);
@@ -131,12 +132,13 @@ Route::prefix('v1')->middleware(['throttle:100,15', \App\Http\Middleware\UsageMe
     // Webhooks
     Route::post('/webhooks/twilio/sms', [TwilioWebhookController::class, 'handleInboundSms']);
     Route::post('/webhooks/twilio/voice-gather', [TwilioWebhookController::class, 'handleVoiceGather']);
+    Route::post('/webhooks/stripe', [StripeWebhookController::class, 'handleWebhook']);
 
     // Agreements
     Route::post('/agreements', [AgreementController::class, 'generate']);
     Route::post('/agreements/{id}/sign', [AgreementController::class, 'sign']);
     Route::get('/agreements/{id}/download', [AgreementController::class, 'download']);
-    
+
     // Properties
     Route::get('/properties/{id}/photos', [PropertyController::class, 'getPhotos']);
     Route::post('/properties/{id}/photos', [PropertyController::class, 'uploadPhoto']);
@@ -148,6 +150,8 @@ Route::prefix('v1')->middleware(['throttle:100,15', \App\Http\Middleware\UsageMe
     // Inventory & Chemical Routes
     Route::get('/inventory/items', [InventoryController::class, 'getItems']);
     Route::post('/inventory/items', [InventoryController::class, 'createItem']);
+    Route::get('/inventory/purchase-orders', [InventoryController::class, 'getPurchaseOrders']);
+    Route::post('/inventory/purchase-orders', [InventoryController::class, 'createPurchaseOrder']);
     Route::post('/inventory/chemical-logs', [InventoryController::class, 'recordChemicalApplication']);
     Route::get('/inventory/epa-report', [InventoryController::class, 'getEpaComplianceReport']);
 

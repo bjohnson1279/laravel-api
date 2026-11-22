@@ -301,6 +301,13 @@ namespace {
     assertCondition(count($terrRes) === 1 && $terrRes[0]['name'] === 'North Zone', "GetTerritoriesUseCase returns mapped territory with stats");
     assertCondition($terrRes[0]['stats']['sold'] === 1, "GetTerritoriesUseCase calculates sold stat");
 
+    // 11. Route & Controller Feature Parity Checks (Stripe Webhook + Purchase Orders)
+    $apiRoutesContent = file_get_contents(__DIR__ . '/../../../routes/api.php');
+    assertCondition(str_contains($apiRoutesContent, "'/webhooks/stripe'"), "routes/api.php mounts /webhooks/stripe");
+    assertCondition(str_contains($apiRoutesContent, "'/inventory/purchase-orders'"), "routes/api.php mounts /inventory/purchase-orders");
+    $invCtrlContent = file_get_contents(__DIR__ . '/../../../app/Domains/Dispatch/Controllers/InventoryController.php');
+    assertCondition(str_contains($invCtrlContent, 'function getPurchaseOrders') && str_contains($invCtrlContent, 'function createPurchaseOrder'), "InventoryController defines getPurchaseOrders and createPurchaseOrder");
+
     echo "\nSummary: $passed passed, $failed failed.\n";
     exit($failed > 0 ? 1 : 0);
 }

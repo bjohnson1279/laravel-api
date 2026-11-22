@@ -12,7 +12,7 @@ class AuthenticateSession
     public function handle($request, $next = null)
     {
         $path = '/'.trim($request->path(), '/');
-        if ($request->method() === 'OPTIONS' || in_array($path, ['/health','/api/v1/health','/api/v1/auth/login'], true)) return $next($request);
+        if ($request->method() === 'OPTIONS' || in_array($path, ['/health','/api/v1/health','/api/v1/auth/login','/api/v1/webhooks/twilio/sms','/api/v1/webhooks/twilio/voice-gather','/api/v1/webhooks/stripe'], true)) return $next($request);
         try {
             [$tenant, $id] = (new \App\Domains\CRM\Controllers\CallbackController)->actor($request);
             $claims = json_decode(base64_decode(strtr(explode('.', $request->bearerToken())[1], '-_', '+/')), true);

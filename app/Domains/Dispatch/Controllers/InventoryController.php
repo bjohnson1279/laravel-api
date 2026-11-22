@@ -39,6 +39,45 @@ class InventoryController extends Controller
         return response()->json($item, 201);
     }
 
+    public function getPurchaseOrders(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id ?? '00000000-0000-0000-0000-000000000000';
+        $orders = PurchaseOrder::with(['item'])->where('tenant_id', $tenantId)->orderBy('created_at', 'desc')->get();
+        return response()->json($orders);
+    }
+
+    public function createPurchaseOrder(Request $request): JsonResponse
+    {
+        $tenantId = $request->user()->tenant_id ?? '00000000-0000-0000-0000-000000000000';
+        $validated = $request->validate([
+            'item_id' => 'required|uuid',
+            'quantity' => 'required|integer|min:1',
+            'status' => 'nullable|string',
+            'expected_delivery_date' => 'nullable|date',
+        ]);
+
+        $status = $validated['status'] ?? 'draft';
+        $po = PurchaseOrder::create([
+            'tenant_id' => $tenantId,
+            'item_id' => $validated['item_id'],
+            'quantity' => $validated['quantity'],
+            'status' => $status,
+            'expected_delivery_date' => isset($validated['expected_delivery_date'])
+                ? Carbon::parse($validated['expected_delivery_date'])
+                : Carbon::now()->addDays(7),
+        ]);
+
+        if (in_array(strtolower($status), ['received', 'delivered'], true)) {
+            $item = InventoryItem::find($validated['item_id']);
+            if ($item) {
+                $item->quantity = (int)$item->quantity + (int)$validated['quantity'];
+                $item->save();
+            }
+        }
+
+        return response()->json($po, 201);
+    }
+
     public function recordChemicalApplication(Request $request): JsonResponse
     {
         $validated = $request->validate([
