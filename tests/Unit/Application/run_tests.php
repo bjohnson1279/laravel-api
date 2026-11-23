@@ -305,6 +305,9 @@ namespace {
     $apiRoutesContent = file_get_contents(__DIR__ . '/../../../routes/api.php');
     assertCondition(str_contains($apiRoutesContent, "'/webhooks/stripe'"), "routes/api.php mounts /webhooks/stripe");
     assertCondition(str_contains($apiRoutesContent, "'/inventory/purchase-orders'"), "routes/api.php mounts /inventory/purchase-orders");
+    assertCondition(str_contains($apiRoutesContent, "'/playbooks/{path?}'"), "routes/api.php mounts /playbooks/{path?}");
+    $playbookCtrlContent = file_get_contents(__DIR__ . '/../../../app/Domains/CRM/Controllers/PlaybookController.php');
+    assertCondition(str_contains($playbookCtrlContent, 'class PlaybookController extends CallbackController') && str_contains($playbookCtrlContent, 'SELECT playbook_api'), "PlaybookController extends CallbackController and invokes playbook_api");
     $invCtrlContent = file_get_contents(__DIR__ . '/../../../app/Domains/Dispatch/Controllers/InventoryController.php');
     assertCondition(str_contains($invCtrlContent, 'function getPurchaseOrders') && str_contains($invCtrlContent, 'function createPurchaseOrder'), "InventoryController defines getPurchaseOrders and createPurchaseOrder");
 

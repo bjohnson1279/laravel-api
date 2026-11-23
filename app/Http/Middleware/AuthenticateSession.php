@@ -24,7 +24,7 @@ class AuthenticateSession
             $request->attributes->set('user_id', $user->id);
             $request->attributes->set('user_role', $user->role);
             $request->setUserResolver(fn() => (object)array_merge($actor, ['tenant_id'=>$tenant]));
-            $canonical = preg_match('#^/api/v1/(callbacks|inspections|devices|catalog|recurring|profitability|commercial|jobs)(/|$)#', $path);
+            $canonical = preg_match('#^/api/v1/(callbacks|inspections|devices|catalog|recurring|profitability|commercial|jobs|playbooks)(/|$)#', $path);
             $roles = preg_match('#^/api/v1/(hr|finance|inventory|marketing|quotes|invoices|payments|commissions|expenses|accounting)(/|$)#', $path) ? ['SUPER_ADMIN','MANAGER'] : self::STAFF;
             abort_if(!$canonical && !in_array($user->role,$roles,true),403,'Insufficient permissions');
         } catch (HttpExceptionInterface $e) {
