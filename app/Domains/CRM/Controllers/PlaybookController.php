@@ -20,8 +20,11 @@ class PlaybookController extends CallbackController
             'GET:settings' => 'settings',
             'POST:settings' => 'settings',
             'GET:options' => 'options',
+            'GET:completion-check' => 'completion_check',
             'POST:briefs' => 'save_brief',
             'POST:templates' => 'publish_template',
+            'POST:templates/retire' => 'retire_template',
+            'POST:assignments' => 'assign_template',
         ][$method . ':' . $path] ?? null;
 
         if (!$action && preg_match('/^([0-9a-f-]{36})(?:\/(.*))?$/i', $path, $m)) {
