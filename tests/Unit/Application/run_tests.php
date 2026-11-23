@@ -312,6 +312,10 @@ namespace {
     $profCtrlContent = file_get_contents(__DIR__ . '/../../../app/Domains/CRM/Controllers/ProfitabilityController.php');
     $commCtrlContent = file_get_contents(__DIR__ . '/../../../app/Domains/CRM/Controllers/CommercialController.php');
     assertCondition(str_contains($recCtrlContent, "'resolve'") && str_contains($profCtrlContent, "'GET:rollup'=>'rollup'") && str_contains($commCtrlContent, "'GET:summary'=>'summary'"), "Laravel Slice 2 actions (resolve, rollup, summary) registered across Recurring, Profitability, and Commercial controllers");
+    $inspCtrlContent = file_get_contents(__DIR__ . '/../../../app/Domains/CRM/Controllers/InspectionController.php');
+    $devCtrlContent = file_get_contents(__DIR__ . '/../../../app/Domains/CRM/Controllers/DeviceController.php');
+    $catCtrlContent = file_get_contents(__DIR__ . '/../../../app/Domains/CRM/Controllers/CatalogController.php');
+    assertCondition(str_contains($inspCtrlContent, "'propose_treatment'") && str_contains($devCtrlContent, "'record_service'") && str_contains($catCtrlContent, "'GET:compliance-summary'=>'compliance_summary'"), "Laravel Slice 2 actions (propose_treatment, record_service, compliance_summary) registered across Inspection, Device, and Catalog controllers");
     $invCtrlContent = file_get_contents(__DIR__ . '/../../../app/Domains/Dispatch/Controllers/InventoryController.php');
     assertCondition(str_contains($invCtrlContent, 'function getPurchaseOrders') && str_contains($invCtrlContent, 'function createPurchaseOrder'), "InventoryController defines getPurchaseOrders and createPurchaseOrder");
 

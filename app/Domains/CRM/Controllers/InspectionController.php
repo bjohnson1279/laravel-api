@@ -14,7 +14,7 @@ class InspectionController extends CallbackController {
   if (!$action && preg_match('/^([0-9a-f-]{36})(?:\/(.*))?$/i',$path,$m)) {
    $body['id']=$m[1];$suffix=$m[2]??'';
    if ($method==='GET' && $suffix==='') $action='get';
-   if ($method==='POST' && in_array($suffix,['start','save','submit','review','cancel','attachment'],true)) $action=$suffix;
+   if ($method==='POST' && in_array($suffix,['start','save','submit','review','cancel','attachment','propose_treatment'],true)) $action=$suffix;
    if ($method==='GET' && preg_match('/^attachments\/([0-9a-f-]{36})$/i',$suffix,$a)) {$action='attachment_get';$body['attachment_id']=$a[1];}
   }
   abort_unless($action,404,'Inspection endpoint not found');
