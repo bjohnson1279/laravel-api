@@ -10,6 +10,7 @@ class RecurringController extends CallbackController {
   $action=['GET:'=>'list','GET:settings'=>'settings_read','POST:settings'=>'settings','POST:assess'=>'assess'][$method.':'.$path]??null;
   if(!$action && preg_match('/^([0-9a-f-]{36})(?:\/(.*))?$/i',$path,$m)){
    $body['id']=$m[1];$suffix=$m[2]??'';if($method==='GET' && $suffix==='')$action='get';
+   if($method==='POST' && $suffix==='resolve')$action='resolve';
   }
   abort_unless($action,404,'Recurring endpoint not found');
   try{$row=DB::transaction(fn()=>DB::selectOne('SELECT recurring_api(CAST(? AS text),CAST(? AS uuid),CAST(? AS uuid),CAST(? AS jsonb)) AS result',[$action,$tenant,$actor,json_encode((object)$body,JSON_THROW_ON_ERROR)]));return response()->json(json_decode($row->result,true),200,['Cache-Control'=>'no-store']);}

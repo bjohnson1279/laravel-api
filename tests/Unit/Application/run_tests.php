@@ -308,6 +308,10 @@ namespace {
     assertCondition(str_contains($apiRoutesContent, "'/playbooks/{path?}'"), "routes/api.php mounts /playbooks/{path?}");
     $playbookCtrlContent = file_get_contents(__DIR__ . '/../../../app/Domains/CRM/Controllers/PlaybookController.php');
     assertCondition(str_contains($playbookCtrlContent, 'class PlaybookController extends CallbackController') && str_contains($playbookCtrlContent, 'SELECT playbook_api'), "PlaybookController extends CallbackController and invokes playbook_api");
+    $recCtrlContent = file_get_contents(__DIR__ . '/../../../app/Domains/CRM/Controllers/RecurringController.php');
+    $profCtrlContent = file_get_contents(__DIR__ . '/../../../app/Domains/CRM/Controllers/ProfitabilityController.php');
+    $commCtrlContent = file_get_contents(__DIR__ . '/../../../app/Domains/CRM/Controllers/CommercialController.php');
+    assertCondition(str_contains($recCtrlContent, "'resolve'") && str_contains($profCtrlContent, "'GET:rollup'=>'rollup'") && str_contains($commCtrlContent, "'GET:summary'=>'summary'"), "Laravel Slice 2 actions (resolve, rollup, summary) registered across Recurring, Profitability, and Commercial controllers");
     $invCtrlContent = file_get_contents(__DIR__ . '/../../../app/Domains/Dispatch/Controllers/InventoryController.php');
     assertCondition(str_contains($invCtrlContent, 'function getPurchaseOrders') && str_contains($invCtrlContent, 'function createPurchaseOrder'), "InventoryController defines getPurchaseOrders and createPurchaseOrder");
 

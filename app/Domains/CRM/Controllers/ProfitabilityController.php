@@ -7,7 +7,7 @@ class ProfitabilityController extends CallbackController {
  public function handle(Request $request,string $path='') {
   [$tenant,$actor]=$this->actor($request);abort_if(strlen($request->getContent())>100000,413,'Request too large');
   $method=$request->method();$path=trim($path,'/');$body=$method==='GET'?$request->query():$request->json()->all();
-  $action=['GET:'=>'list','GET:settings'=>'settings_read','POST:settings'=>'settings','POST:policies'=>'policy'][$method.':'.$path]??null;
+  $action=['GET:'=>'list','GET:settings'=>'settings_read','POST:settings'=>'settings','POST:policies'=>'policy','GET:rollup'=>'rollup'][$method.':'.$path]??null;
   if(!$action && preg_match('/^([0-9a-f-]{36})(?:\/(.*))?$/i',$path,$m)){
    $body['id']=$m[1];$suffix=$m[2]??'';if($method==='GET' && $suffix==='')$action='get';
    if($method==='POST' && $suffix==='costs')$action='record';
