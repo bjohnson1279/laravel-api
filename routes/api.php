@@ -54,6 +54,8 @@ Route::prefix('v1')->middleware(['throttle:100,15', \App\Http\Middleware\UsageMe
     Route::apiResource('jobs', JobController::class)->only(['index', 'store', 'update']);
     Route::post('/jobs/{id}/clock-in', [JobController::class, 'clockIn']);
     Route::post('/jobs/{id}/clock-out', [JobController::class, 'clockOut']);
+    Route::post('/jobs/{id}/signature', [JobController::class, 'recordSignature']);
+    Route::get('/jobs/{id}/signature', [JobController::class, 'getSignature']);
     Route::apiResource('contracts', ContractController::class)->only(['index', 'store']);
 
     // Customers

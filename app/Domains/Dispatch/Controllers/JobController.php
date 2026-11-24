@@ -28,5 +28,7 @@ class JobController extends CallbackController
     public function update(Request $request,$id) { return response()->json($this->run($request,'update',array_merge($request->json()->all(),['id'=>$id]))); }
     public function clockIn(Request $request,$id) { return response()->json($this->run($request,'clock_in',['id'=>$id])); }
     public function clockOut(Request $request,$id) { return response()->json($this->run($request,'clock_out',['id'=>$id])); }
+    public function recordSignature(Request $request,$id) { return response()->json($this->run($request,'record_signature',array_merge($request->json()->all(),['id'=>$id]))); }
+    public function getSignature(Request $request,$id) { return response()->json($this->run($request,'get_signature',['id'=>$id])); }
     public function calendar(Request $request) { return $this->pageResponse($this->run($request,'calendar',$request->query())); }
 }
