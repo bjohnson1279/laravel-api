@@ -7,10 +7,11 @@ class DeviceController extends CallbackController {
  public function handle(Request $request,string $path='') {
   [$tenant,$actor]=$this->actor($request);abort_if(strlen($request->getContent())>100000,413,'Request too large');
   $method=$request->method();$path=trim($path,'/');$body=$method==='GET'?$request->query():$request->json()->all();
-  $action=['GET:'=>'list','POST:'=>'create','GET:settings'=>'settings','POST:settings'=>'settings','GET:options'=>'options','GET:lookup'=>'lookup'][$method.':'.$path]??null;
+  $action=['GET:'=>'list','POST:'=>'create','GET:settings'=>'settings','POST:settings'=>'settings','GET:options'=>'options','GET:lookup'=>'lookup','GET:scan'=>'scan_qr'][$method.':'.$path]??null;
   if(!$action && preg_match('/^([0-9a-f-]{36})(?:\/(.*))?$/i',$path,$m)){
    $body['id']=$m[1];$suffix=$m[2]??'';if($method==='GET' && $suffix==='')$action='get';
-   if($method==='POST' && in_array($suffix,['install','relocate','retire','replace','record_service'],true))$action=$suffix;
+   if($method==='GET' && $suffix==='readings')$action='list_readings';
+   if($method==='POST' && in_array($suffix,['install','relocate','retire','replace','record_service','assign_qr'],true))$action=$suffix;
   }
   abort_unless($action,404,'Device endpoint not found');
   try{$row=DB::transaction(fn()=>DB::selectOne('SELECT device_api(CAST(? AS text),CAST(? AS uuid),CAST(? AS uuid),CAST(? AS jsonb)) AS result',[$action,$tenant,$actor,json_encode((object)$body,JSON_THROW_ON_ERROR)]));return response()->json(json_decode($row->result,true),200,['Cache-Control'=>'no-store']);}
