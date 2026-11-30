@@ -7,7 +7,8 @@ class CatalogController extends CallbackController {
  public function handle(Request $request,string $path='') {
   [$tenant,$actor]=$this->actor($request);abort_if(strlen($request->getContent())>3000000,413,'Request too large');
   $method=$request->method();$path=trim($path,'/');$body=$method==='GET'?$request->query():$request->json()->all();
-  $action=['GET:'=>'list','POST:'=>'create','GET:settings'=>'settings','POST:settings'=>'settings','GET:options'=>'options','GET:compliance-summary'=>'compliance_summary'][$method.':'.$path]??null;
+  $action=['GET:'=>'list','POST:'=>'create','GET:settings'=>'settings','POST:settings'=>'settings','GET:options'=>'options','GET:compliance-summary'=>'compliance_summary','GET:service-reports'=>'list_service_reports','POST:service-reports'=>'generate_service_report'][$method.':'.$path]??null;
+  if(!$action && $method==='POST' && preg_match('/^service-reports\/([0-9a-f-]{36})\/publish$/i',$path,$sr)){$body['id']=$sr[1];$action='publish_service_report';}
   if(!$action && preg_match('/^([0-9a-f-]{36})(?:\/(.*))?$/i',$path,$m)){
    $body['id']=$m[1];$suffix=$m[2]??'';if($method==='GET' && $suffix==='')$action='get';
    if($method==='POST' && in_array($suffix,['save','document','remove_document','submit','activate','reject','withdraw','next_version'],true))$action=$suffix;
