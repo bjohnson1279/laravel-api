@@ -104,6 +104,7 @@ Route::prefix('v1')->middleware(['throttle:100,15', \App\Http\Middleware\UsageMe
     Route::get('/analytics/dashboard', [AnalyticsController::class, 'dashboard']);
     Route::get('/analytics/labor-costs', [AnalyticsController::class, 'laborCosts']);
     Route::get('/analytics/reports/export', [AnalyticsController::class, 'exportReport']);
+    Route::get('/audit-logs', [AnalyticsController::class, 'auditLogs']);
     Route::get('/analytics/pest-risk/climate', [PestRiskController::class, 'getClimate']);
     Route::get('/analytics/pest-risk/heatmap', [PestRiskController::class, 'getHeatmap']);
     Route::get('/analytics/pest-risk/{propertyId}', [PestRiskController::class, 'getPropertyRisk']);

@@ -140,4 +140,61 @@ class AnalyticsController extends Controller
 
         return response()->json(['error' => 'Unsupported format'], 400);
     }
+
+    public function auditLogs(Request $request)
+    {
+        $tenantId = $request->attributes->get('tenant_id')
+            ?? ($request->user()?->tenant_id ?? null);
+        if (!$tenantId) {
+            return response()->json(['error' => 'Unauthorized'], 401);
+        }
+
+        $limit = max(1, min((int) $request->query('limit', 50), 200));
+        $conditions = ['tenant_id = ?'];
+        $bindings = [(string) $tenantId];
+
+        $entityType = $request->query('entityType');
+        if ($entityType) {
+            $conditions[] = 'LOWER(entity_type) = LOWER(?)';
+            $bindings[] = (string) $entityType;
+        }
+
+        $entityId = $request->query('entityId');
+        if ($entityId) {
+            if (!preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', (string) $entityId)) {
+                return response()->json(['error' => 'Invalid entityId format'], 400);
+            }
+            $conditions[] = 'entity_id = ?';
+            $bindings[] = (string) $entityId;
+        }
+
+        $bindings[] = $limit;
+        $sql = 'SELECT id, tenant_id, actor_id, actor_role, action, entity_type, entity_id, new_values, ip_address, user_agent, created_at '
+            . 'FROM audit_logs WHERE ' . implode(' AND ', $conditions) . ' ORDER BY created_at DESC LIMIT ?';
+
+        $rows = \Illuminate\Support\Facades\DB::select($sql, $bindings);
+        $normalized = array_map(static function ($r) {
+            $arr = (array) $r;
+            $newValues = $arr['new_values'] ?? [];
+            if (is_string($newValues)) {
+                $decoded = json_decode($newValues, true);
+                $newValues = is_array($decoded) ? $decoded : [];
+            }
+            return [
+                'id' => $arr['id'] ?? null,
+                'tenantId' => $arr['tenant_id'] ?? null,
+                'actorId' => $arr['actor_id'] ?? null,
+                'actorRole' => $arr['actor_role'] ?? null,
+                'action' => $arr['action'] ?? null,
+                'entityType' => $arr['entity_type'] ?? null,
+                'entityId' => $arr['entity_id'] ?? null,
+                'newValues' => $newValues,
+                'ipAddress' => $arr['ip_address'] ?? null,
+                'userAgent' => $arr['user_agent'] ?? null,
+                'createdAt' => $arr['created_at'] ?? null,
+            ];
+        }, $rows);
+
+        return response()->json($normalized);
+    }
 }
