@@ -604,11 +604,20 @@ namespace {
     assertTrue($slotsRes->status === 200 && count($slotsRes->data) === 4 && $slotsRes->data[0]['time'] === '08:00', "BookingController::slots returns 4 available time slots");
 
     DB::reset();
+    DB::$nextSelectOne = (object)['is_repeat' => true];
     $bookRes = $bookCtrl->store(new Request('POST', [], [], [], null, null, [
         'date' => '2026-06-15', 'time' => '10:00',
         'tenantId' => $tenantUuid, 'customerId' => 'c-1', 'propertyId' => 'p-1',
     ]));
-    assertTrue($bookRes->status === 201 && $bookRes->data['status'] === 'booked' && count(DB::$calls) === 1, "BookingController::store inserts scheduled job and returns 201");
+    assertTrue($bookRes->status === 201 && $bookRes->data['status'] === 'booked' && $bookRes->data['jobStatus'] === 'scheduled' && $bookRes->data['autoApproved'] === true && count(DB::$calls) === 2, "BookingController::store auto-approves repeat customer as scheduled and returns 201");
+
+    DB::reset();
+    DB::$nextSelectOne = (object)['is_repeat' => false];
+    $newBookRes = $bookCtrl->store(new Request('POST', [], [], [], null, null, [
+        'date' => '2026-06-15', 'time' => '12:00',
+        'tenantId' => $tenantUuid, 'customerId' => 'c-new', 'propertyId' => 'p-1',
+    ]));
+    assertTrue($newBookRes->status === 201 && $newBookRes->data['status'] === 'booked' && $newBookRes->data['jobStatus'] === 'draft' && $newBookRes->data['autoApproved'] === false && count(DB::$calls) === 2, "BookingController::store creates draft booking for new customer and returns 201");
 
     // ------------------------------------------------------------------------
     // 13. SurveyController
