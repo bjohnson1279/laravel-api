@@ -3,18 +3,31 @@
 namespace App\Domains\Sales\Controllers;
 
 use App\Http\Controllers\Controller;
-
 use App\Models\ServiceAgreement;
-use App\Models\ServiceContract;
-use App\Models\Job;
+use App\Infrastructure\Sales\EloquentServiceAgreementRepository;
+use App\Application\Sales\GenerateAgreementUseCase;
+use App\Application\Sales\SignAgreementUseCase;
 use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Storage;
 use Dompdf\Dompdf;
 use Dompdf\Options;
+use InvalidArgumentException;
 
 class AgreementController extends Controller
 {
-    public function generate(Request $request)
+    private EloquentServiceAgreementRepository $agreementRepo;
+    private GenerateAgreementUseCase $generateAgreementUseCase;
+    private SignAgreementUseCase $signAgreementUseCase;
+
+    public function __construct()
+    {
+        $this->agreementRepo = new EloquentServiceAgreementRepository();
+        $this->generateAgreementUseCase = new GenerateAgreementUseCase($this->agreementRepo);
+        $this->signAgreementUseCase = new SignAgreementUseCase($this->agreementRepo);
+    }
+
+    public function generate(Request $request): JsonResponse
     {
         $data = $request->validate([
             'tenant_id' => 'required|uuid',
@@ -25,61 +38,53 @@ class AgreementController extends Controller
             'recurring_amount' => 'required|numeric',
         ]);
 
-        $data['status'] = 'draft';
-        $agreement = ServiceAgreement::create($data);
-        return response()->json($agreement);
+        $agreement = $this->generateAgreementUseCase->execute(
+            tenantId: $data['tenant_id'],
+            customerId: $data['customer_id'],
+            propertyId: $data['property_id'],
+            cadence: $data['cadence'],
+            recurringAmount: (float)$data['recurring_amount'],
+            startDate: $data['start_date']
+        );
+
+        $row = ServiceAgreement::find($agreement->id);
+        return response()->json($row, 201);
     }
 
-    public function sign(Request $request, $id)
+    public function sign(Request $request, $id): JsonResponse
     {
-        $agreement = ServiceAgreement::findOrFail($id);
         $signatureData = $request->input('signature_data');
+        $sigSvg = is_array($signatureData) ? ($signatureData['signatureSvg'] ?? $signatureData['data'] ?? json_encode($signatureData)) : (string)$signatureData;
+        $name = is_array($signatureData) ? ($signatureData['name'] ?? null) : null;
 
-        $agreement->update([
-            'signature_data' => $signatureData,
-            'status' => 'signed',
-            'signed_at' => now(),
-        ]);
+        try {
+            $result = $this->signAgreementUseCase->execute($id, $sigSvg, $name);
 
-        // Generate PDF
-        $options = new Options();
-        $options->set('defaultFont', 'Helvetica');
-        $dompdf = new Dompdf($options);
-        $html = '<h1>Service Agreement</h1><p>ID: ' . $agreement->id . '</p><p>Signed by: ' . ($signatureData['name'] ?? 'Unknown') . '</p>';
-        $dompdf->loadHtml($html);
-        $dompdf->render();
-        $pdfContent = $dompdf->output();
+            // Generate PDF
+            $options = new Options();
+            $options->set('defaultFont', 'Helvetica');
+            $dompdf = new Dompdf($options);
+            $html = '<h1>Service Agreement</h1><p>ID: ' . $id . '</p><p>Signed by: ' . ($name ?? 'Unknown') . '</p>';
+            $dompdf->loadHtml($html);
+            $dompdf->render();
+            $pdfContent = $dompdf->output();
 
-        if (!Storage::exists('pdfs')) {
-            Storage::makeDirectory('pdfs');
+            if (!Storage::exists('pdfs')) {
+                Storage::makeDirectory('pdfs');
+            }
+            $pdfPath = 'pdfs/' . $id . '.pdf';
+            Storage::put($pdfPath, $pdfContent);
+
+            ServiceAgreement::where('id', $id)->update(['pdf_path' => $pdfPath]);
+
+            return response()->json([
+                'message' => 'Agreement signed and processed',
+                'agreement_id' => $id,
+                'contract_id' => $result['contractId'],
+            ]);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['error' => $e->getMessage()], 404);
         }
-        $pdfPath = 'pdfs/' . $agreement->id . '.pdf';
-        Storage::put($pdfPath, $pdfContent);
-
-        $agreement->update(['pdf_path' => $pdfPath]);
-
-        // Create Contract
-        $contract = ServiceContract::create([
-            'tenant_id' => $agreement->tenant_id,
-            'customer_id' => $agreement->customer_id,
-            'property_id' => $agreement->property_id,
-            'cadence' => $agreement->cadence,
-            'start_date' => $agreement->start_date,
-            'recurring_amount' => $agreement->recurring_amount,
-            'status' => 'active',
-            'auto_renew' => true,
-        ]);
-
-        // Create Job
-        Job::create([
-            'tenant_id' => $agreement->tenant_id,
-            'customer_id' => $agreement->customer_id,
-            'property_id' => $agreement->property_id,
-            'contract_id' => $contract->id,
-            'status' => 'draft',
-        ]);
-
-        return response()->json(['message' => 'Agreement signed and processed', 'agreement_id' => $agreement->id]);
     }
 
     public function download($id)
@@ -88,7 +93,6 @@ class AgreementController extends Controller
         if (!$agreement->pdf_path || !Storage::exists($agreement->pdf_path)) {
             return response()->json(['error' => 'PDF not found'], 404);
         }
-
-        return Storage::download($agreement->pdf_path, 'agreement_' . $agreement->id . '.pdf');
+        return Storage::download($agreement->pdf_path, "agreement_{$id}.pdf");
     }
 }
