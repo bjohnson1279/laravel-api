@@ -5,5 +5,5 @@ __pycache__/
 .venv
 
 
-bootstrap/cache/
-storage/
+bootstrap/cache/*
+!bootstrap/cache/.gitignore
