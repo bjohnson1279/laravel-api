@@ -42,11 +42,24 @@ class NotificationService
         return ['success' => true, 'callId' => $call->sid];
     }
 
-    public function sendEmail($to, $subject, $text, $html = null)
+    /**
+     * Sends an email. Pass $customerId for any email to a customer: it adds the
+     * one-click List-Unsubscribe headers (RFC 8058) and an unsubscribe footer.
+     */
+    public function sendEmail($to, $subject, $text, $html = null, $customerId = null)
     {
-        Mail::raw($text, function ($message) use ($to, $subject) {
+        $headers = $customerId ? OptOut::listUnsubscribeHeaders((string) $customerId) : null;
+        $unsubscribeUrl = $customerId ? OptOut::buildUnsubscribeUrl((string) $customerId) : null;
+        if ($unsubscribeUrl) {
+            $text .= "\n\n--\nUnsubscribe from these emails: {$unsubscribeUrl}";
+        }
+
+        Mail::raw($text, function ($message) use ($to, $subject, $headers) {
             $message->to($to)
                     ->subject($subject);
+            foreach ($headers ?? [] as $name => $value) {
+                $message->getSymfonyMessage()->getHeaders()->addTextHeader($name, $value);
+            }
         });
         
         return ['success' => true];

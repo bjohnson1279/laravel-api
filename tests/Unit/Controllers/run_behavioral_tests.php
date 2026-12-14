@@ -574,14 +574,8 @@ namespace {
     // 10. TwilioWebhookController
     // ------------------------------------------------------------------------
     $twilioCtrl = new TwilioWebhookController();
-    Cache::reset();
-    ContactLog::$created = [];
-    CustomerPhone::$found = (object)[
-        'customerId' => 'c-1',
-        'customer' => (object)['user' => (object)['tenantId' => 't-1']],
-    ];
-    $smsResp = $twilioCtrl->handleInboundSms(new Request('POST', [], [], [], null, null, ['From' => '+15551234567', 'Body' => 'Need service']));
-    assertTrue($smsResp->status === 200 && $smsResp->headers['Content-Type'] === 'text/xml' && count(ContactLog::$created) === 1, "TwilioWebhookController logs inbound SMS, broadcasts EventBus, returns TwiML XML");
+    // Inbound SMS (logging, STOP/START, signatures) now uses the query builder and is
+    // covered against a real database by tests/Feature/OptOutTest.php.
 
     $voice1 = $twilioCtrl->handleVoiceGather(new Request('POST', [], [], [], null, null, ['Digits' => '1']));
     assertTrue($voice1->status === 200 && count($voice1->content->actions) === 2 && $voice1->content->actions[1][0] === 'dial', "TwilioWebhookController voice gather digit 1 dials customer service");
