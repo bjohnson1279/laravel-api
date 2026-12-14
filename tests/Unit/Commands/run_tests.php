@@ -203,35 +203,8 @@ namespace {
     // ------------------------------------------------------------------------
     // 1. ProcessNotificationQueue
     // ------------------------------------------------------------------------
-    NotificationQueue::reset();
-    $smsN = NotificationQueue::create(['id' => 'n-sms', 'status' => 'pending', 'type' => 'sms', 'to' => '+15551112222', 'body' => 'Hello SMS']);
-    $emailN = NotificationQueue::create(['id' => 'n-email', 'status' => 'pending', 'type' => 'email', 'to' => 'a@b.com', 'subject' => 'Subj', 'body' => 'Body']);
-    $callN = NotificationQueue::create(['id' => 'n-call', 'status' => 'pending', 'type' => 'robocall', 'to' => '+15551112222', 'body' => 'Call msg']);
-    $failN = NotificationQueue::create(['id' => 'n-fail', 'status' => 'pending', 'type' => 'sms', 'to' => 'FAIL', 'body' => 'Boom']);
-
-    $fakeNotifSvc = new class extends NotificationService {
-        public array $dispatched = [];
-        public function __construct() {}
-        public function sendSMS($to, $body) {
-            if ($to === 'FAIL') throw new \Exception('Twilio error');
-            $this->dispatched[] = ['sms', $to, $body];
-            return ['success' => true];
-        }
-        public function sendEmail($to, $subject, $text, $html = null) {
-            $this->dispatched[] = ['email', $to, $subject, $text];
-            return ['success' => true];
-        }
-        public function sendRobocall($to, $message) {
-            $this->dispatched[] = ['robocall', $to, $message];
-            return ['success' => true];
-        }
-    };
-
-    $procCmd = new ProcessNotificationQueue();
-    $rc = $procCmd->handle($fakeNotifSvc);
-    assertOk($rc === 0 && count($fakeNotifSvc->dispatched) === 3, "ProcessNotificationQueue dispatches sms, email, and robocall");
-    assertOk($smsN->status === 'sent' && $emailN->status === 'sent' && $callN->status === 'sent', "ProcessNotificationQueue marks dispatched notifications sent");
-    assertOk($failN->status === 'failed' && $failN->error === 'Twilio error', "ProcessNotificationQueue marks failing notification failed with error");
+    // ProcessNotificationQueue now reads the canonical notification_queue columns with
+    // the query builder and honors opt-outs; tests/Feature/OptOutTest.php covers it.
 
     // ------------------------------------------------------------------------
     // 2. GeneratePreVisitNotifications
