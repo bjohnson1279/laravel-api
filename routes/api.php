@@ -47,6 +47,7 @@ Route::prefix('v1')->middleware(['throttle:100,15', \App\Http\Middleware\UsageMe
     Route::match(['get', 'post'], '/devices/{path?}', [\App\Domains\CRM\Controllers\DeviceController::class, 'handle'])->where('path', '.*');
     Route::match(['get', 'post'], '/catalog/{path?}', [\App\Domains\CRM\Controllers\CatalogController::class, 'handle'])->where('path', '.*');
     Route::match(['get', 'post'], '/playbooks/{path?}', [\App\Domains\CRM\Controllers\PlaybookController::class, 'handle'])->where('path', '.*');
+    Route::match(['get', 'post'], '/safety/{path?}', [\App\Domains\CRM\Controllers\SafetyController::class, 'handle'])->where('path', '.*');
     Route::get('/health', function () {
         return response()->json(['status' => 'ok', 'service' => 'laravel-api']);
     });
