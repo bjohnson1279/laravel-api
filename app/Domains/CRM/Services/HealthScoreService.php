@@ -41,6 +41,13 @@ class HealthScoreService
             }
             $factors['has_recent_contact'] = $hasRecentContact;
 
+            // Customer sentiment (Feature #20): latest NPS answer in the last year
+            $nps = $this->npsSignal((string) $customer->id);
+            if ($nps) {
+                $score += $nps['adjustment'];
+                $factors['nps'] = $nps;
+            }
+
             // Bound score between 0 and 100
             $score = max(0, min(100, $score));
 
@@ -62,5 +69,10 @@ class HealthScoreService
                 ]
             );
         }
+    }
+
+    protected function npsSignal(string $customerId): ?array
+    {
+        return PostServiceSurvey::npsSignal($customerId);
     }
 }
