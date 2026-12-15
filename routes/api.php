@@ -7,6 +7,7 @@ use App\Domains\Dispatch\Controllers\JobController;
 use App\Domains\Dispatch\Controllers\TechnicianController;
 use App\Domains\Dispatch\Controllers\DispatchController;
 use App\Domains\Dispatch\Controllers\InventoryController;
+use App\Domains\Dispatch\Controllers\RoutingController;
 
 // CRM Domain
 use App\Domains\CRM\Controllers\CustomerController;
@@ -155,12 +156,21 @@ Route::prefix('v1')->middleware(['throttle:100,15', \App\Http\Middleware\UsageMe
     // Marketing Routes
     Route::get('/marketing/campaigns', [MarketingController::class, 'getCampaigns']);
     Route::post('/marketing/campaigns', [MarketingController::class, 'createCampaign']);
+    Route::get('/marketing/campaigns/{id}', [MarketingController::class, 'getCampaign']);
+    Route::post('/marketing/followups', [MarketingController::class, 'scheduleFollowup']);
+
+    // Route optimization (OSRM trip service)
+    Route::post('/routing/optimize', [RoutingController::class, 'optimize']);
 
     // Inventory & Chemical Routes
     Route::get('/inventory/items', [InventoryController::class, 'getItems']);
     Route::post('/inventory/items', [InventoryController::class, 'createItem']);
+    Route::patch('/inventory/items/{id}/quantity', [InventoryController::class, 'updateItemQuantity']);
     Route::get('/inventory/purchase-orders', [InventoryController::class, 'getPurchaseOrders']);
     Route::post('/inventory/purchase-orders', [InventoryController::class, 'createPurchaseOrder']);
+    Route::get('/inventory/orders', [InventoryController::class, 'getPurchaseOrders']);
+    Route::post('/inventory/orders', [InventoryController::class, 'createPurchaseOrder']);
+    Route::get('/inventory/chemical-logs', [InventoryController::class, 'getChemicalLogs']);
     Route::post('/inventory/chemical-logs', [InventoryController::class, 'recordChemicalApplication']);
     Route::get('/inventory/epa-report', [InventoryController::class, 'getEpaComplianceReport']);
 
