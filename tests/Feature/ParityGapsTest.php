@@ -83,7 +83,7 @@ class ParityGapsTest extends TestCase
         return $request;
     }
 
-    private function status(callable $call): int
+    private function statusOf(callable $call): int
     {
         try { $call(); } catch (HttpException $e) { return $e->getStatusCode(); } catch (ValidationException $e) { return 422; }
         return 200;
@@ -107,10 +107,10 @@ class ParityGapsTest extends TestCase
         $this->assertSame(7, $response->getData(true)['quantity']);
         $this->assertSame(7, DB::table('inventory_items')->where('id', self::ITEM)->value('quantity'));
 
-        $this->assertSame(404, $this->status(fn () => (new InventoryController)->updateItemQuantity($this->request('PATCH', ['quantityDelta' => 1]), self::FOREIGN_ITEM)));
+        $this->assertSame(404, $this->statusOf(fn () => (new InventoryController)->updateItemQuantity($this->request('PATCH', ['quantityDelta' => 1]), self::FOREIGN_ITEM)));
         $this->assertSame(10, DB::table('inventory_items')->where('id', self::FOREIGN_ITEM)->value('quantity'));
-        $this->assertSame(422, $this->status(fn () => (new InventoryController)->updateItemQuantity($this->request('PATCH', ['quantityDelta' => 'lots']), self::ITEM)));
-        $this->assertSame(401, $this->status(fn () => (new InventoryController)->updateItemQuantity($this->request('PATCH', ['quantityDelta' => 1], null), self::ITEM)));
+        $this->assertSame(422, $this->statusOf(fn () => (new InventoryController)->updateItemQuantity($this->request('PATCH', ['quantityDelta' => 'lots']), self::ITEM)));
+        $this->assertSame(401, $this->statusOf(fn () => (new InventoryController)->updateItemQuantity($this->request('PATCH', ['quantityDelta' => 1], null), self::ITEM)));
     }
 
     public function test_chemical_logs_are_tenant_scoped_newest_first_and_filterable(): void
@@ -122,14 +122,14 @@ class ParityGapsTest extends TestCase
         $this->assertSame([], $filtered);
         $byTech = (new InventoryController)->getChemicalLogs($this->request('GET', ['technicianId' => self::TECH]))->getData(true);
         $this->assertCount(2, $byTech);
-        $this->assertSame(422, $this->status(fn () => (new InventoryController)->getChemicalLogs($this->request('GET', ['jobId' => 'nope']))));
+        $this->assertSame(422, $this->statusOf(fn () => (new InventoryController)->getChemicalLogs($this->request('GET', ['jobId' => 'nope']))));
     }
 
     public function test_campaign_by_id(): void
     {
         $campaign = (new MarketingController)->getCampaign($this->request(), self::CAMPAIGN)->getData(true);
         $this->assertSame('Spring Blitz', $campaign['name']);
-        $this->assertSame(404, $this->status(fn () => (new MarketingController)->getCampaign($this->request(), self::FOREIGN_CAMPAIGN)));
+        $this->assertSame(404, $this->statusOf(fn () => (new MarketingController)->getCampaign($this->request(), self::FOREIGN_CAMPAIGN)));
     }
 
     public function test_schedule_followup(): void
@@ -162,7 +162,7 @@ class ParityGapsTest extends TestCase
             [['customerId' => self::FOREIGN_CUSTOMER] + $good, 404],
             [['campaignId' => self::FOREIGN_CAMPAIGN] + $good, 404],
         ] as [$body, $status]) {
-            $this->assertSame($status, $this->status(fn () => (new MarketingController)->scheduleFollowup($this->request('POST', $body))), json_encode($body));
+            $this->assertSame($status, $this->statusOf(fn () => (new MarketingController)->scheduleFollowup($this->request('POST', $body))), json_encode($body));
         }
         $this->assertSame(0, DB::table('automated_followups')->count());
     }
