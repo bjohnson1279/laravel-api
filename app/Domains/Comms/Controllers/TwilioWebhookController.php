@@ -6,15 +6,20 @@ use App\Http\Controllers\Controller;
 use App\Models\CustomerPhone;
 use App\Models\ContactLog;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Twilio\TwiML\MessagingResponse;
 use Twilio\TwiML\VoiceResponse;
 
 class TwilioWebhookController extends Controller
 {
+    private const STOP_KEYWORDS = ['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT'];
+
     public function handleInboundSms(Request $request)
     {
         $from = $request->input('From');
         $body = $request->input('Body');
+        $isStop = in_array(strtoupper(trim((string) $body)), self::STOP_KEYWORDS, true);
+        $twiml = new MessagingResponse();
 
         $customerPhone = CustomerPhone::where('phoneNumber', $from)
             ->with('customer.user')
@@ -28,6 +33,20 @@ class TwilioWebhookController extends Controller
                 'direction' => 'INBOUND',
                 'summary' => "Received SMS: {$body}"
             ]);
+
+            if ($isStop) {
+                $customerId = $customerPhone->customerId ?? $customerPhone->customer_id;
+                $now = now();
+                DB::table('notification_preferences')->updateOrInsert(
+                    ['customer_id' => $customerId],
+                    [
+                        'sms_enabled' => false,
+                        'opt_out_timestamp' => $now,
+                        'updated_at' => $now,
+                    ]
+                );
+                $twiml->message('You have been unsubscribed from SMS notifications.');
+            }
             
             \App\Domains\Comms\Services\EventBus::broadcastEvent(
                 'sms_received',
@@ -36,7 +55,6 @@ class TwilioWebhookController extends Controller
             );
         }
 
-        $twiml = new MessagingResponse();
         return response($twiml, 200)->header('Content-Type', 'text/xml');
     }
 

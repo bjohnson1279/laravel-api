@@ -12,7 +12,9 @@ class Kernel extends ConsoleKernel
         \App\Domains\Comms\Commands\GeneratePreVisitNotifications::class,
         \App\Domains\CRM\Commands\CalculateHealthScores::class,
         \App\Domains\Dispatch\Commands\GenerateRecurringJobs::class,
+        \App\Domains\Dispatch\Commands\ProcessLowStockInventory::class,
         \App\Domains\Billing\Commands\AutoChargeRecurringContracts::class,
+        \App\Domains\Sales\Commands\ProcessAutomatedFollowups::class,
     ];
 
     protected function schedule(Schedule $schedule)
@@ -21,6 +23,9 @@ class Kernel extends ConsoleKernel
         $schedule->command('notifications:pre-visit')->hourly();
         $schedule->command('health-scores:calculate')->daily();
         $schedule->command('jobs:generate')->daily();
+        $schedule->command('billing:auto-charge')->dailyAt('01:00');
+        $schedule->command('inventory:check-low-stock')->dailyAt('06:00');
+        $schedule->command('marketing:process-followups')->dailyAt('09:00');
     }
 
     protected function commands()

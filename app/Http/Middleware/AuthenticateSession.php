@@ -12,7 +12,7 @@ class AuthenticateSession
     public function handle($request, $next = null)
     {
         $path = '/'.trim($request->path(), '/');
-        if ($request->method() === 'OPTIONS' || in_array($path, ['/health','/api/v1/health','/api/v1/auth/login','/api/v1/webhooks/twilio/sms','/api/v1/webhooks/twilio/voice-gather','/api/v1/webhooks/stripe'], true)) return $next($request);
+        if ($request->method() === 'OPTIONS' || in_array($path, ['/health','/api/v1/health','/api/v1/auth/login','/api/docs','/api/docs/json','/api/v1/webhooks/twilio/sms','/api/v1/webhooks/twilio/voice-gather','/api/v1/webhooks/stripe'], true)) return $next($request);
         try {
             [$tenant, $id] = (new \App\Domains\CRM\Controllers\CallbackController)->actor($request);
             $claims = json_decode(base64_decode(strtr(explode('.', $request->bearerToken())[1], '-_', '+/')), true);
@@ -24,7 +24,7 @@ class AuthenticateSession
             $request->attributes->set('user_id', $user->id);
             $request->attributes->set('user_role', $user->role);
             $request->setUserResolver(fn() => (object)array_merge($actor, ['tenant_id'=>$tenant]));
-            $canonical = preg_match('#^/api/v1/(callbacks|inspections|devices|catalog|recurring|profitability|commercial|jobs|playbooks)(/|$)#', $path);
+            $canonical = preg_match('#^/api/v1/(callbacks|inspections|devices|catalog|recurring|profitability|commercial|jobs|playbooks|safety|inventory-scan|pricing|fleet|triage|voip|offline-sync)(/|$)#', $path);
             $roles = preg_match('#^/api/v1/(hr|finance|inventory|marketing|quotes|invoices|payments|commissions|expenses|accounting)(/|$)#', $path) ? ['SUPER_ADMIN','MANAGER'] : self::STAFF;
             abort_if(!$canonical && !in_array($user->role,$roles,true),403,'Insufficient permissions');
         } catch (HttpExceptionInterface $e) {
