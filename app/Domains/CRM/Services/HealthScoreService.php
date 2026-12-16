@@ -41,23 +41,11 @@ class HealthScoreService
             }
             $factors['has_recent_contact'] = $hasRecentContact;
 
-            // Check latest NPS survey response (Feature #20)
-            if (class_exists(\Illuminate\Support\Facades\DB::class) && method_exists(\Illuminate\Support\Facades\DB::class, 'selectOne')) {
-                try {
-                    $npsRow = \Illuminate\Support\Facades\DB::selectOne(
-                        'SELECT sr.nps_score FROM survey_responses sr JOIN surveys s ON s.id = sr.survey_id WHERE s.customer_id = ? ORDER BY sr.responded_at DESC LIMIT 1',
-                        [$customer->id]
-                    );
-                    if ($npsRow && isset($npsRow->nps_score) && is_numeric($npsRow->nps_score)) {
-                        $nps = (int) $npsRow->nps_score;
-                        $adjustment = $nps <= 6 ? -20 : ($nps <= 8 ? -5 : 5);
-                        $category = $nps <= 6 ? 'detractor' : ($nps <= 8 ? 'passive' : 'promoter');
-                        $score += $adjustment;
-                        $factors['nps'] = ['score' => $nps, 'category' => $category, 'adjustment' => $adjustment];
-                    }
-                } catch (\Throwable $e) {
-                    // Preserve score calculation when survey tables are unavailable in lightweight mocks
-                }
+            // Customer sentiment (Feature #20): latest NPS answer in the last year
+            $nps = $this->npsSignal((string) $customer->id);
+            if ($nps) {
+                $score += $nps['adjustment'];
+                $factors['nps'] = $nps;
             }
 
             // Bound score between 0 and 100
@@ -81,5 +69,10 @@ class HealthScoreService
                 ]
             );
         }
+    }
+
+    protected function npsSignal(string $customerId): ?array
+    {
+        return PostServiceSurvey::npsSignal($customerId);
     }
 }

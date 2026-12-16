@@ -149,6 +149,36 @@ class InventoryController extends Controller
         ], 201);
     }
 
+    /** Tenant of the authenticated caller (set by AuthenticateSession). */
+    private function tenant(Request $request): string
+    {
+        $tenant = $request->attributes->get('tenant_id') ?? $request->user()?->tenant_id;
+        abort_unless(is_string($tenant) && $tenant !== '', 401, 'Authentication required');
+        return $tenant;
+    }
+
+    public function updateItemQuantity(Request $request, string $id): JsonResponse
+    {
+        $validated = $request->validate(['quantityDelta' => 'required|integer']);
+        $item = InventoryItem::where('id', $id)->where('tenant_id', $this->tenant($request))->first();
+        abort_unless($item, 404, 'Item not found');
+        $item->quantity = (int) $item->quantity + (int) $validated['quantityDelta'];
+        $item->save();
+        return response()->json($item);
+    }
+
+    /** Chemical applications of the caller's tenant: a log belongs to the tenant of its job. */
+    public function getChemicalLogs(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['jobId' => 'nullable|uuid', 'technicianId' => 'nullable|uuid']);
+        $tenant = $this->tenant($request);
+        $query = ChemicalApplicationLog::with(['job', 'technician', 'inventoryItem'])
+            ->whereHas('job', fn ($q) => $q->where('tenant_id', $tenant));
+        if (!empty($validated['jobId'])) $query->where('job_id', $validated['jobId']);
+        if (!empty($validated['technicianId'])) $query->where('technician_id', $validated['technicianId']);
+        return response()->json($query->orderBy('applied_at', 'desc')->get());
+    }
+
     public function getEpaComplianceReport(Request $request): JsonResponse
     {
         $query = ChemicalApplicationLog::with(['job', 'technician', 'inventoryItem']);

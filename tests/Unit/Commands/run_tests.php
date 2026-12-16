@@ -40,6 +40,7 @@ namespace Illuminate\Console\Scheduling {
                     public function __construct(private object $e) {}
                     public function everyMinute(): self { $this->e->frequency = 'everyMinute'; return $this; }
                     public function hourly(): self { $this->e->frequency = 'hourly'; return $this; }
+                    public function everyFifteenMinutes(): self { $this->e->frequency = 'everyFifteenMinutes'; return $this; }
                     public function daily(): self { $this->e->frequency = 'daily'; return $this; }
                     public function dailyAt(string $time): self { $this->e->frequency = "dailyAt:{$time}"; return $this; }
                 };
@@ -63,6 +64,21 @@ namespace Illuminate\Support {
                     mt_rand(0, 0x0fff) | 0x4000, mt_rand(0, 0x3fff) | 0x8000,
                     mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0xffff)
                 );
+            }
+        }
+    }
+}
+
+namespace Illuminate\Support\Facades {
+    if (!class_exists('Illuminate\\Support\\Facades\\DB')) {
+        class DB {
+            public static array $queries = [];
+            public static mixed $result = null;
+            public static ?\Throwable $fail = null;
+            public static function selectOne(string $sql, array $bindings = []): object {
+                static::$queries[] = $sql;
+                if (static::$fail) { throw static::$fail; }
+                return (object) ['result' => static::$result];
             }
         }
     }
@@ -204,57 +220,21 @@ namespace {
     // ------------------------------------------------------------------------
     // 1. ProcessNotificationQueue
     // ------------------------------------------------------------------------
-    NotificationQueue::reset();
-    $smsN = NotificationQueue::create(['id' => 'n-sms', 'status' => 'pending', 'type' => 'sms', 'to' => '+15551112222', 'body' => 'Hello SMS']);
-    $emailN = NotificationQueue::create(['id' => 'n-email', 'status' => 'pending', 'type' => 'email', 'to' => 'a@b.com', 'subject' => 'Subj', 'body' => 'Body']);
-    $callN = NotificationQueue::create(['id' => 'n-call', 'status' => 'pending', 'type' => 'robocall', 'to' => '+15551112222', 'body' => 'Call msg']);
-    $failN = NotificationQueue::create(['id' => 'n-fail', 'status' => 'pending', 'type' => 'sms', 'to' => 'FAIL', 'body' => 'Boom']);
-
-    $fakeNotifSvc = new class extends NotificationService {
-        public array $dispatched = [];
-        public function __construct() {}
-        public function sendSMS($to, $body) {
-            if ($to === 'FAIL') throw new \Exception('Twilio error');
-            $this->dispatched[] = ['sms', $to, $body];
-            return ['success' => true];
-        }
-        public function sendEmail($to, $subject, $text, $html = null) {
-            $this->dispatched[] = ['email', $to, $subject, $text];
-            return ['success' => true];
-        }
-        public function sendRobocall($to, $message) {
-            $this->dispatched[] = ['robocall', $to, $message];
-            return ['success' => true];
-        }
-    };
-
-    $procCmd = new ProcessNotificationQueue();
-    $rc = $procCmd->handle($fakeNotifSvc);
-    assertOk($rc === 0 && count($fakeNotifSvc->dispatched) === 3, "ProcessNotificationQueue dispatches sms, email, and robocall");
-    assertOk($smsN->status === 'sent' && $emailN->status === 'sent' && $callN->status === 'sent', "ProcessNotificationQueue marks dispatched notifications sent");
-    assertOk($failN->status === 'failed' && $failN->error === 'Twilio error', "ProcessNotificationQueue marks failing notification failed with error");
+    // ProcessNotificationQueue now reads the canonical notification_queue columns with
+    // the query builder and honors opt-outs; tests/Feature/OptOutTest.php covers it.
 
     // ------------------------------------------------------------------------
     // 2. GeneratePreVisitNotifications
     // ------------------------------------------------------------------------
-    Job::reset();
-    NotificationQueue::reset();
-    Job::create([
-        'id' => 'job-upcoming-1', 'tenant_id' => 't-1', 'customer_id' => 'c-1',
-        'status' => 'scheduled', 'scheduled_start' => '2026-06-10 10:00:00',
-        'customer' => (object)['name' => 'Alice Smith'],
-    ]);
-    Job::create([
-        'id' => 'job-already-notified', 'tenant_id' => 't-1', 'customer_id' => 'c-2',
-        'status' => 'scheduled', 'scheduled_start' => '2026-06-10 10:30:00',
-        'customer' => (object)['name' => 'Bob Jones'],
-    ]);
-    NotificationQueue::create(['id' => 'existing', 'job_id' => 'job-already-notified', 'type' => 'pre_visit_reminder', 'status' => 'pending']);
-
+    \Illuminate\Support\Facades\DB::$result = '{"reminder_48h": 2, "reminder_same_day": 0, "completed_notice": 1}';
     $preVisitCmd = new GeneratePreVisitNotifications();
-    $preVisitCmd->handle();
-    assertOk(count(NotificationQueue::$created) === 2, "GeneratePreVisitNotifications creates reminder only for un-notified upcoming job");
-    assertOk(NotificationQueue::$created[1]->job_id === 'job-upcoming-1' && NotificationQueue::$created[1]->contact_target === 'Alice Smith', "GeneratePreVisitNotifications sets job_id and contact_target");
+    assertOk($preVisitCmd->handle() === 0, "GeneratePreVisitNotifications succeeds");
+    assertOk(\Illuminate\Support\Facades\DB::$queries === ['SELECT queue_visit_reminders() AS result'], "GeneratePreVisitNotifications runs the shared queue_visit_reminders() sweep");
+    assertOk(str_contains($preVisitCmd->infos[0] ?? '', '"reminder_48h": 2'), "GeneratePreVisitNotifications logs what it queued");
+    \Illuminate\Support\Facades\DB::$fail = new \RuntimeException('db down');
+    $failingCmd = new GeneratePreVisitNotifications();
+    assertOk($failingCmd->handle() === 1 && str_contains($failingCmd->errors[0] ?? '', 'db down'), "GeneratePreVisitNotifications reports a failed sweep");
+    \Illuminate\Support\Facades\DB::$fail = null;
 
     // ------------------------------------------------------------------------
     // 3. CalculateHealthScores
@@ -329,6 +309,7 @@ namespace {
     assertOk(count($schedule->events) === 7, "Console Kernel schedules all 7 recurring commands");
     assertOk($schedule->events[0]->command === 'notifications:process' && $schedule->events[0]->frequency === 'everyMinute', "Console Kernel schedules notifications:process everyMinute");
     assertOk($schedule->events[3]->command === 'jobs:generate' && $schedule->events[3]->frequency === 'daily', "Console Kernel schedules jobs:generate daily");
+    assertOk($schedule->events[1]->command === 'notifications:pre-visit' && $schedule->events[1]->frequency === 'everyFifteenMinutes', "Console Kernel schedules visit reminders every 15 minutes");
 
     echo "\nSummary: $passed passed, $failed failed.\n";
     exit($failed > 0 ? 1 : 0);

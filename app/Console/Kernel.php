@@ -20,7 +20,7 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule)
     {
         $schedule->command('notifications:process')->everyMinute();
-        $schedule->command('notifications:pre-visit')->hourly();
+        $schedule->command('notifications:pre-visit')->everyFifteenMinutes();
         $schedule->command('health-scores:calculate')->daily();
         $schedule->command('jobs:generate')->daily();
         $schedule->command('billing:auto-charge')->dailyAt('01:00');

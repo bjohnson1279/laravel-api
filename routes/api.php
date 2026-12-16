@@ -7,6 +7,7 @@ use App\Domains\Dispatch\Controllers\JobController;
 use App\Domains\Dispatch\Controllers\TechnicianController;
 use App\Domains\Dispatch\Controllers\DispatchController;
 use App\Domains\Dispatch\Controllers\InventoryController;
+use App\Domains\Dispatch\Controllers\RoutingController;
 
 // CRM Domain
 use App\Domains\CRM\Controllers\CustomerController;
@@ -20,6 +21,7 @@ use App\Domains\Billing\Controllers\StripeWebhookController;
 // Comms Domain
 use App\Domains\Comms\Controllers\EventController;
 use App\Domains\Comms\Controllers\TwilioWebhookController;
+use App\Domains\Comms\Controllers\UnsubscribeController;
 use App\Domains\Comms\Controllers\ChatController;
 
 // Sales Domain
@@ -53,6 +55,7 @@ Route::prefix('v1')->middleware(['throttle:100,15', \App\Http\Middleware\UsageMe
     Route::match(['get', 'post'], '/triage/{path?}', [\App\Domains\CRM\Controllers\Phase9Controller::class, 'handleTriage'])->where('path', '.*');
     Route::match(['get', 'post'], '/voip/{path?}', [\App\Domains\CRM\Controllers\Phase9Controller::class, 'handleVoip'])->where('path', '.*');
     Route::match(['get', 'post'], '/offline-sync/{path?}', [\App\Domains\CRM\Controllers\Phase9Controller::class, 'handleOfflineSync'])->where('path', '.*');
+    Route::match(['get', 'put'], '/visit-calendar/{path?}', [\App\Domains\CRM\Controllers\VisitCalendarController::class, 'handle'])->where('path', '.*');
     Route::get('/health', function () {
         return response()->json(['status' => 'ok', 'service' => 'laravel-api']);
     });
@@ -187,6 +190,8 @@ Route::prefix('v1')->group(function () {
     // Webhooks
     Route::post('/webhooks/twilio/sms', [TwilioWebhookController::class, 'handleInboundSms']);
     Route::post('/webhooks/twilio/voice-gather', [TwilioWebhookController::class, 'handleVoiceGather']);
+    Route::get('/public/unsubscribe', [UnsubscribeController::class, 'show']);
+    Route::post('/public/unsubscribe', [UnsubscribeController::class, 'unsubscribe']);
     Route::post('/webhooks/stripe', [StripeWebhookController::class, 'handleWebhook']);
 
     // Agreements
@@ -201,12 +206,21 @@ Route::prefix('v1')->group(function () {
     // Marketing Routes
     Route::get('/marketing/campaigns', [MarketingController::class, 'getCampaigns']);
     Route::post('/marketing/campaigns', [MarketingController::class, 'createCampaign']);
+    Route::get('/marketing/campaigns/{id}', [MarketingController::class, 'getCampaign']);
+    Route::post('/marketing/followups', [MarketingController::class, 'scheduleFollowup']);
+
+    // Route optimization (OSRM trip service)
+    Route::post('/routing/optimize', [RoutingController::class, 'optimize']);
 
     // Inventory & Chemical Routes
     Route::get('/inventory/items', [InventoryController::class, 'getItems']);
     Route::post('/inventory/items', [InventoryController::class, 'createItem']);
+    Route::patch('/inventory/items/{id}/quantity', [InventoryController::class, 'updateItemQuantity']);
     Route::get('/inventory/purchase-orders', [InventoryController::class, 'getPurchaseOrders']);
     Route::post('/inventory/purchase-orders', [InventoryController::class, 'createPurchaseOrder']);
+    Route::get('/inventory/orders', [InventoryController::class, 'getPurchaseOrders']);
+    Route::post('/inventory/orders', [InventoryController::class, 'createPurchaseOrder']);
+    Route::get('/inventory/chemical-logs', [InventoryController::class, 'getChemicalLogs']);
     Route::post('/inventory/chemical-logs', [InventoryController::class, 'recordChemicalApplication']);
     Route::get('/inventory/epa-report', [InventoryController::class, 'getEpaComplianceReport']);
 

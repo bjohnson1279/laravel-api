@@ -50,6 +50,7 @@ namespace Illuminate\Console\Scheduling {
                 return new class($entry) {
                     public function __construct(private object $e) {}
                     public function everyMinute(): self { $this->e->frequency = 'everyMinute'; return $this; }
+                    public function everyFifteenMinutes(): self { $this->e->frequency = 'everyFifteenMinutes'; return $this; }
                     public function hourly(): self { $this->e->frequency = 'hourly'; return $this; }
                     public function daily(): self { $this->e->frequency = 'daily'; return $this; }
                     public function dailyAt(string $time): self { $this->e->frequency = "dailyAt:{$time}"; return $this; }
@@ -76,14 +77,73 @@ namespace Illuminate\Support\Facades {
     if (!class_exists(DB::class)) {
         class DB {
             public static array $upserts = [];
+            public static array $tables = [];
+            public static array $updates = [];
             public static function table(string $table): object {
                 return new class($table) {
+                    private array $wheres = [];
                     public function __construct(private string $t) {}
+                    public function where($col, $op = null, $val = null): self {
+                        $this->wheres[] = [$col, $val === null ? '=' : $op, $val === null ? $op : $val];
+                        return $this;
+                    }
+                    public function orderBy(...$a): self { return $this; }
+                    public function limit(int $n): self { return $this; }
+                    public function get(): array { return DB::$tables[$this->t] ?? []; }
+                    public function first(): mixed {
+                        foreach (DB::$tables[$this->t] ?? [] as $row) {
+                            $match = true;
+                            foreach ($this->wheres as [$c, $op, $v]) {
+                                if (($row->$c ?? null) !== $v) { $match = false; break; }
+                            }
+                            if ($match) return $row;
+                        }
+                        return null;
+                    }
+                    public function update(array $vals): int {
+                        $id = null;
+                        foreach ($this->wheres as [$c, $op, $v]) {
+                            if ($c === 'id') $id = $v;
+                        }
+                        DB::$updates[] = ['table' => $this->t, 'id' => $id, 'values' => $vals];
+                        foreach (DB::$tables[$this->t] ?? [] as $row) {
+                            if ($id === null || ($row->id ?? null) === $id) {
+                                foreach ($vals as $k => $v) { $row->$k = $v; }
+                            }
+                        }
+                        return 1;
+                    }
                     public function updateOrInsert(array $match, array $vals): bool {
                         DB::$upserts[] = ['table' => $this->t, 'match' => $match, 'values' => $vals];
                         return true;
                     }
                 };
+            }
+        }
+    }
+}
+
+namespace App\Domains\Comms\Services {
+    if (!class_exists(OptOut::class)) {
+        class OptOut {
+            public static function classifySmsKeyword(?string $body): ?string {
+                $t = strtoupper(trim((string) $body));
+                if (in_array($t, ['STOP', 'STOPALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT'], true)) return 'OPT_OUT';
+                if (in_array($t, ['START', 'YES', 'UNSTOP'], true)) return 'OPT_IN';
+                return null;
+            }
+        }
+    }
+    if (!class_exists(ConsentService::class)) {
+        class ConsentService {
+            public static array $allowed = [];
+            public static array $applied = [];
+            public static function channelAllowed(?string $customerId, string $channel): bool {
+                return self::$allowed[$customerId . ':' . strtoupper($channel)] ?? true;
+            }
+            public static function applySmsKeyword(string $phoneNumber, string $action, string $keyword): array {
+                self::$applied[] = ['phone' => $phoneNumber, 'action' => $action, 'keyword' => $keyword];
+                return ['c-stop'];
             }
         }
     }
@@ -247,35 +307,29 @@ namespace {
     assertEq($followup->sent_status, 'sent', 'Followup marked sent');
     assertEq(count($notif2->sent), 1, 'Followup email dispatched');
 
-    // 4. ProcessNotificationQueue respects NotificationPreference opt-out
-    $nBlocked = new \App\Models\QwRecord(['customer_id' => 'c-optout', 'type' => 'sms', 'to' => '+1555', 'body' => 'Hi', 'status' => 'pending']);
-    $nAllowed = new \App\Models\QwRecord(['customer_id' => 'c-ok', 'type' => 'email', 'to' => 'a@b.com', 'subject' => 'Sub', 'body' => 'Hi', 'status' => 'pending']);
-    \App\Models\NotificationQueue::$rows = [$nBlocked, $nAllowed];
-    \App\Models\NotificationPreference::$byCustomer = [
-        'c-optout' => new \App\Models\QwRecord(['sms_enabled' => false, 'email_enabled' => true, 'voice_enabled' => false]),
-        'c-ok' => new \App\Models\QwRecord(['sms_enabled' => true, 'email_enabled' => true, 'voice_enabled' => false]),
+    // 4. ProcessNotificationQueue respects ConsentService opt-out and quiet hours
+    $nBlocked = (object)['id' => 'n1', 'customer_id' => 'c-optout', 'channel' => 'SMS', 'contact_target' => '+1555', 'message_content' => 'Hi', 'status' => 'pending'];
+    $nAllowed = (object)['id' => 'n2', 'customer_id' => 'c-ok', 'channel' => 'EMAIL', 'contact_target' => 'a@b.com', 'message_content' => 'Hi', 'status' => 'pending'];
+    \Illuminate\Support\Facades\DB::$tables['notification_queue'] = [$nBlocked, $nAllowed];
+    \Illuminate\Support\Facades\DB::$tables['notification_preferences'] = [];
+    \App\Domains\Comms\Services\ConsentService::$allowed = [
+        'c-optout:SMS' => false,
+        'c-ok:EMAIL' => true,
     ];
     $notif3 = new \App\Domains\Comms\Services\NotificationService();
     $qCmd = new \App\Domains\Comms\Commands\ProcessNotificationQueue();
     assertEq($qCmd->handle($notif3), 0, 'ProcessNotificationQueue exits 0');
     assertEq($nBlocked->status, 'skipped', 'Opted-out SMS marked skipped');
-    assertEq($nBlocked->error, 'Opted out', 'Opted-out error recorded');
-    assertEq($nAllowed->status, 'sent', 'Allowed email marked sent');
+    assertEq($nBlocked->error_log, 'Opted out', 'Opted-out error recorded');
+    assertEq($nAllowed->status, 'completed', 'Allowed email marked completed');
     assertEq(count($notif3->sent), 1, 'Only allowed notification sent');
 
-    // 5. TwilioWebhookController handles STOP opt-out
-    \App\Models\CustomerPhone::$rows = [
-        new \App\Models\QwRecord([
-            'customerId' => 'c-stop',
-            'customer' => (object)['user' => (object)['tenantId' => 't1']],
-        ]),
-    ];
+    // 5. TwilioWebhookController delegates STOP opt-out to ConsentService
     $ctrl = new \App\Domains\Comms\Controllers\TwilioWebhookController();
     $resp = $ctrl->handleInboundSms(new \Illuminate\Http\Request(['From' => '+15551111', 'Body' => ' STOP ']));
     assertEq($resp->status, 200, 'Twilio STOP returns 200');
-    assertTrue(str_contains((string)$resp->body, 'unsubscribed'), 'Twilio STOP returns unsubscribe TwiML');
-    assertEq(count(\Illuminate\Support\Facades\DB::$upserts), 1, 'Persisted notification_preferences opt-out');
-    assertEq(\Illuminate\Support\Facades\DB::$upserts[0]['values']['sms_enabled'], false, 'sms_enabled set to false');
+    assertEq(count(\App\Domains\Comms\Services\ConsentService::$applied), 1, 'ConsentService::applySmsKeyword invoked');
+    assertEq(\App\Domains\Comms\Services\ConsentService::$applied[0]['action'], 'OPT_OUT', 'Classified as OPT_OUT');
 
     echo "Laravel Quick-Win Parity Tests: {$passed} passed, {$failed} failed\n";
     exit($failed > 0 ? 1 : 0);
