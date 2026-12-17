@@ -44,9 +44,11 @@ class EloquentServiceAgreementRepository implements ServiceAgreementRepositoryIn
     public function save(DomainAgreement $agreement): void
     {
         $sig = $agreement->getSignature();
-        EloquentAgreement::updateOrCreate(
-            ['id' => $agreement->id],
-            [
+        // id and contract_id aren't mass-assignable: updateOrCreate dropped both,
+        // so a new agreement got a different id than the one returned to callers.
+        $row = EloquentAgreement::find($agreement->id) ?? new EloquentAgreement();
+        $row->forceFill([
+                'id' => $agreement->id,
                 'tenant_id' => $agreement->tenantId,
                 'customer_id' => $agreement->customerId,
                 'property_id' => $agreement->propertyId,
@@ -57,8 +59,8 @@ class EloquentServiceAgreementRepository implements ServiceAgreementRepositoryIn
                 'signature_svg' => $sig?->signatureSvg,
                 'signed_at' => $sig?->signedAt ? $sig->signedAt->format('Y-m-d H:i:s') : null,
                 'pdf_url' => $agreement->getPdfUrl(),
-            ]
-        );
+                'contract_id' => $agreement->getContractId(),
+        ])->save();
     }
 
     private function mapToDomain(EloquentAgreement $row): DomainAgreement
@@ -83,7 +85,7 @@ class EloquentServiceAgreementRepository implements ServiceAgreementRepositoryIn
             status: (string)($row->status ?? 'draft'),
             signature: $sig,
             pdfUrl: $row->pdf_url ? (string)$row->pdf_url : null,
-            contractId: null,
+            contractId: $row->contract_id ? (string)$row->contract_id : null,
             createdAt: $row->created_at ? new DateTimeImmutable($row->created_at) : null
         );
     }

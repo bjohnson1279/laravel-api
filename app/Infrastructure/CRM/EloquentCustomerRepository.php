@@ -64,18 +64,18 @@ class EloquentCustomerRepository implements CustomerRepositoryInterface
 
         // 2. Upsert communication preferences
         $prefs = $customer->getPreferences();
-        EloquentNotificationPreference::updateOrCreate(
-            ['customer_id' => $customer->id],
-            [
-                'sms_enabled' => $prefs->smsEnabled,
-                'email_enabled' => $prefs->emailEnabled,
-                'voice_enabled' => $prefs->voiceEnabled,
-                'push_enabled' => $prefs->pushEnabled,
-                'quiet_hours_start' => $prefs->quietHoursStart,
-                'quiet_hours_end' => $prefs->quietHoursEnd,
-                'opt_out_timestamp' => $prefs->optOutTimestamp ? $prefs->optOutTimestamp->format('Y-m-d H:i:s') : null,
-            ]
-        );
+        // The model is fully guarded (SQL owns most writes), so fill it explicitly, as Express's upsert does.
+        $preference = EloquentNotificationPreference::where('customer_id', $customer->id)->first()
+            ?? (new EloquentNotificationPreference())->forceFill(['customer_id' => $customer->id]);
+        $preference->forceFill([
+            'sms_enabled' => $prefs->smsEnabled,
+            'email_enabled' => $prefs->emailEnabled,
+            'voice_enabled' => $prefs->voiceEnabled,
+            'push_enabled' => $prefs->pushEnabled,
+            'quiet_hours_start' => $prefs->quietHoursStart,
+            'quiet_hours_end' => $prefs->quietHoursEnd,
+            'opt_out_timestamp' => $prefs->optOutTimestamp ? $prefs->optOutTimestamp->format('Y-m-d H:i:s') : null,
+        ])->save();
 
         // 3. Save health score if updated
         $healthScore = $customer->getHealthScore();

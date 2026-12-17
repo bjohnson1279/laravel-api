@@ -58,7 +58,8 @@ class PestRiskController extends Controller
 
         if ($latestLog && $latestLog->applied_at) {
             $appliedAt = Carbon::parse($latestLog->applied_at);
-            $daysSinceTreatment = max(1, $now->diffInDays($appliedAt));
+            // Carbon 3 returns a signed float here; count whole days elapsed since treatment.
+            $daysSinceTreatment = max(1, (int) floor($appliedAt->diffInDays($now)));
             if ($latestLog->chemical_name) {
                 $chemicalName = $latestLog->chemical_name;
             }

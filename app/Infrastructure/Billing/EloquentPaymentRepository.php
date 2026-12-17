@@ -12,7 +12,9 @@ class EloquentPaymentRepository implements PaymentRepositoryInterface
 {
     public function save(Payment $payment): void
     {
-        EloquentPayment::create([
+        // id is not mass-assignable, so create() would mint a different one and
+        // callers that look the payment up by $payment->id would find nothing.
+        (new EloquentPayment())->forceFill([
             'id' => $payment->id,
             'invoice_id' => $payment->invoiceId,
             'customer_id' => $payment->customerId,
@@ -20,7 +22,7 @@ class EloquentPaymentRepository implements PaymentRepositoryInterface
             'method' => is_string($payment->method) ? $payment->method : $payment->method->value,
             'status' => $payment->status,
             'external_transaction_id' => $payment->externalTransactionId,
-        ]);
+        ])->save();
     }
 
     public function findAll(?string $tenantId = null, ?string $customerId = null): array

@@ -247,7 +247,19 @@ namespace App\Models {
             foreach ($props as $k => $v) { $this->$k = $v; }
         }
         public function __get(string $name): mixed { return null; }
-        public function save(): bool { $this->saved = true; return true; }
+        public function save(): bool {
+            // Like Eloquent: saving a new model inserts it.
+            if (!$this->saved && property_exists(static::class, 'seed') && !in_array($this, static::$seed, true)) {
+                static::$created[] = $this;
+                static::$seed[] = $this;
+            }
+            $this->saved = true;
+            return true;
+        }
+        public function forceFill(array $attrs): static {
+            foreach ($attrs as $k => $v) { $this->$k = $v; }
+            return $this;
+        }
         public function update(array $attrs): bool {
             foreach ($attrs as $k => $v) { $this->$k = $v; }
             return true;
@@ -272,9 +284,9 @@ namespace App\Models {
         public function get(): self { return $this; }
         public function map(callable $fn): self { return new self(array_map($fn, $this->items)); }
         public function filter(callable $fn): self { return new self(array_values(array_filter($this->items, $fn))); }
-        public function sum(callable $fn): float {
+        public function sum(callable|string $fn): float {
             $s = 0.0;
-            foreach ($this->items as $i) $s += (float)$fn($i);
+            foreach ($this->items as $i) $s += (float)(is_string($fn) ? ($i->$fn ?? 0) : $fn($i));
             return $s;
         }
         public function with(mixed $rels): self {
@@ -287,6 +299,7 @@ namespace App\Models {
         }
         public function whereHas(string $rel, callable $cb): self { $cb(new self([])); return $this; }
         public function orderBy(string $k, string $dir = 'asc'): self { return $this; }
+        public function reorder(?string $k = null, string $dir = 'asc'): self { return $this; }
         public function limit(int $n): self { return new self(array_slice($this->items, 0, $n)); }
         public function orWhere(string $k, mixed $opOrVal, mixed $val = null): self { return $this; }
         public function whereIn(string $k, array $vals): self {
@@ -552,9 +565,9 @@ namespace {
     Quote::reset(); Invoice::reset(); Payment::reset(); Job::reset(); ErpSyncLog::reset(); ServiceContract::reset(); Commission::reset();
     $qRes = $finCtrl->createQuote(new Request('POST', [], ['customer_id' => 'c-1', 'property_id' => 'p-1', 'total_amount' => 250.0]));
     assertOk($qRes->status === 201 && count($finCtrl->getQuotes()->data->all()) === 1, "FinanceController createQuote & getQuotes");
-    assertOk($finCtrl->acceptQuote($qRes->data->id)->status === 200, "FinanceController::acceptQuote transitions quote and returns 200");
+    assertOk($finCtrl->acceptQuote(new Request('PATCH'), $qRes->data->id)->status === 200, "FinanceController::acceptQuote transitions quote and returns 200");
     try {
-        $finCtrl->acceptQuote('missing-quote');
+        $finCtrl->acceptQuote(new Request('PATCH'), 'missing-quote');
         assertOk(false, "FinanceController::acceptQuote aborts 404 when missing");
     } catch (TestHttpException $e) {
         assertOk($e->getStatusCode() === 404, "FinanceController::acceptQuote aborts 404 when missing");

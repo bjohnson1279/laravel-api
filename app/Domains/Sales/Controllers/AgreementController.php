@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Storage;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use InvalidArgumentException;
+use RuntimeException;
 
 class AgreementController extends Controller
 {
@@ -75,7 +76,7 @@ class AgreementController extends Controller
             $pdfPath = 'pdfs/' . $id . '.pdf';
             Storage::put($pdfPath, $pdfContent);
 
-            ServiceAgreement::where('id', $id)->update(['pdf_path' => $pdfPath]);
+            ServiceAgreement::where('id', $id)->update(['pdf_url' => $pdfPath]);
 
             return response()->json([
                 'message' => 'Agreement signed and processed',
@@ -84,15 +85,17 @@ class AgreementController extends Controller
             ]);
         } catch (InvalidArgumentException $e) {
             return response()->json(['error' => $e->getMessage()], 404);
+        } catch (RuntimeException $e) {
+            return response()->json(['error' => $e->getMessage()], 409);
         }
     }
 
     public function download($id)
     {
         $agreement = ServiceAgreement::findOrFail($id);
-        if (!$agreement->pdf_path || !Storage::exists($agreement->pdf_path)) {
+        if (!$agreement->pdf_url || !Storage::exists($agreement->pdf_url)) {
             return response()->json(['error' => 'PDF not found'], 404);
         }
-        return Storage::download($agreement->pdf_path, "agreement_{$id}.pdf");
+        return Storage::download($agreement->pdf_url, "agreement_{$id}.pdf");
     }
 }

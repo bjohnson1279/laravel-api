@@ -54,6 +54,7 @@ namespace Illuminate\Console\Scheduling {
                     public function hourly(): self { $this->e->frequency = 'hourly'; return $this; }
                     public function daily(): self { $this->e->frequency = 'daily'; return $this; }
                     public function dailyAt(string $time): self { $this->e->frequency = "dailyAt:{$time}"; return $this; }
+                    public function withoutOverlapping(): self { $this->e->withoutOverlapping = true; return $this; }
                 };
             }
         }
