@@ -9,6 +9,14 @@ if (class_exists('Illuminate\Foundation\Configuration\ApplicationBuilder')) {
         ->withRouting(
             api: __DIR__.'/../routes/api.php',
         )
+        ->withCommands(\App\Console\Kernel::COMMANDS)
+        ->withSchedule(function (\Illuminate\Console\Scheduling\Schedule $schedule) {
+            // ENABLE_BACKGROUND_JOBS=false leaves the schedule empty, as in the
+            // other backends, so only one backend runs the shared jobs.
+            if (config('app.background_jobs')) {
+                \App\Console\Kernel::defineSchedule($schedule);
+            }
+        })
         ->withMiddleware(function (Middleware $middleware) {
             $middleware->append(\App\Http\Middleware\AuthenticateSession::class);
         })

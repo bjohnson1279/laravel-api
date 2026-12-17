@@ -43,6 +43,7 @@ namespace Illuminate\Console\Scheduling {
                     public function everyFifteenMinutes(): self { $this->e->frequency = 'everyFifteenMinutes'; return $this; }
                     public function daily(): self { $this->e->frequency = 'daily'; return $this; }
                     public function dailyAt(string $time): self { $this->e->frequency = "dailyAt:{$time}"; return $this; }
+                    public function withoutOverlapping(): self { $this->e->withoutOverlapping = true; return $this; }
                 };
             }
         }
@@ -289,8 +290,8 @@ namespace {
     // ------------------------------------------------------------------------
     // 5. AutoChargeRecurringContracts
     // ------------------------------------------------------------------------
-    $autoChargeCmd = new AutoChargeRecurringContracts(new StripeService());
-    $autoChargeCmd->handle();
+    $autoChargeCmd = new AutoChargeRecurringContracts();
+    $autoChargeCmd->handle(new StripeService());
     assertOk(count($autoChargeCmd->infos) === 1, "AutoChargeRecurringContracts executes handle() cleanly");
 
     // ------------------------------------------------------------------------

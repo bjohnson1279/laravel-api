@@ -68,12 +68,6 @@ class ScheduledCommandsTest extends TestCase
         $stripe = \Mockery::mock(StripeService::class);
         $stripe->shouldNotReceive('chargeCustomer');
         $this->instance(StripeService::class, $stripe);
-
-        // bootstrap/app.php (Laravel 12 builder) does not load App\Console\Kernel, so register its commands here.
-        $console = $this->app->make(\Illuminate\Contracts\Console\Kernel::class);
-        foreach ((fn () => $this->commands)->call($this->app->make(Kernel::class)) as $command) {
-            $console->registerCommand($this->app->make($command));
-        }
     }
 
     protected function tearDown(): void
@@ -229,15 +223,35 @@ class ScheduledCommandsTest extends TestCase
         $this->artisan('billing:auto-charge')->expectsOutput('Running auto-charge recurring contracts...');
     }
 
-    public function test_kernel_schedules_every_command_it_registers(): void
+    private const SCHEDULED = ['notifications:process', 'notifications:pre-visit', 'health-scores:calculate', 'jobs:generate', 'billing:auto-charge', 'inventory:check-low-stock', 'marketing:process-followups'];
+
+    /** @return list<string> the artisan commands on the application's own schedule */
+    private function scheduledCommands(): array
+    {
+        $this->app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+        return array_map(fn ($event) => preg_replace("/^.*artisan'? /", '', $event->command), $this->app->make(Schedule::class)->events());
+    }
+
+    public function test_bootstrap_registers_and_schedules_every_command(): void
+    {
+        $registered = array_keys(\Illuminate\Support\Facades\Artisan::all());
+        foreach (self::SCHEDULED as $name) {
+            $this->assertContains($name, $registered);
+        }
+        $this->assertEqualsCanonicalizing(self::SCHEDULED, $this->scheduledCommands());
+    }
+
+    public function test_background_jobs_can_be_switched_off(): void
+    {
+        config(['app.background_jobs' => false]);
+        $this->assertSame([], $this->scheduledCommands());
+    }
+
+    public function test_kernel_and_bootstrap_share_one_schedule(): void
     {
         $schedule = new Schedule();
-        $kernel = $this->app->make(Kernel::class);
-        (fn () => $this->schedule($schedule))->call($kernel);
-        (fn () => $this->commands())->call($kernel);
-        $commands = array_map(fn ($event) => preg_replace("/^.*artisan'? /", '', $event->command), $schedule->events());
-        foreach (['notifications:process', 'notifications:pre-visit', 'health-scores:calculate', 'jobs:generate', 'billing:auto-charge', 'inventory:check-low-stock', 'marketing:process-followups'] as $name) {
-            $this->assertContains($name, $commands);
-        }
+        (fn () => $this->schedule($schedule))->call($this->app->make(Kernel::class));
+        $this->assertSame(Kernel::COMMANDS, (fn () => $this->commands)->call($this->app->make(Kernel::class)));
+        $this->assertCount(count(self::SCHEDULED), $schedule->events());
     }
 }
