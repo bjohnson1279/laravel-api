@@ -33,7 +33,7 @@ class ChatController extends Controller
 
         $query = ChatConversation::where('tenant_id', $tenantId)
             ->with(['customer', 'assignedCsr', 'messages' => function ($q) {
-                $q->orderBy('created_at', 'desc')->limit(1);
+                $q->reorder('created_at', 'desc')->limit(1); // the relation itself sorts ascending
             }])
             ->orderBy('last_message_at', 'desc');
 
