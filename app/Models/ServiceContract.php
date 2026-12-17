@@ -34,6 +34,11 @@ class ServiceContract extends Model
         'recurring_amount' => 'decimal:2',
     ];
 
+    public function customer()
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
     public function jobs()
     {
         return $this->hasMany(Job::class, 'contract_id');
