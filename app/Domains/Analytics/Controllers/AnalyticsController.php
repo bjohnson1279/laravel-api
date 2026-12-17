@@ -82,7 +82,7 @@ class AnalyticsController extends Controller
                     'InvoiceID' => $inv->id,
                     'Status' => $inv->status,
                     'Customer' => ($inv->job && $inv->job->customer) ? $inv->job->customer->name : 'Unknown',
-                    'Amount' => (float)$inv->totalAmount
+                    'Amount' => (float)$inv->total_amount
                 ];
             }
         } elseif ($type === 'chemicals') {
@@ -106,7 +106,7 @@ class AnalyticsController extends Controller
                 ];
             }
         } elseif ($type === 'territory') {
-            $territories = \App\Models\SalesTerritory::all();
+            $territories = \App\Models\Territory::all();
             foreach ($territories as $t) {
                 $data[] = [
                     'Territory' => $t->name,

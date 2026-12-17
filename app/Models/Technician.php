@@ -28,4 +28,9 @@ class Technician extends Model
         'current_location_lat' => 'decimal:7',
         'current_location_lng' => 'decimal:7',
     ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
 }
