@@ -49,10 +49,58 @@ Route::prefix('v1')->middleware(['throttle:100,15', \App\Http\Middleware\UsageMe
     Route::match(['get', 'post'], '/catalog/{path?}', [\App\Domains\CRM\Controllers\CatalogController::class, 'handle'])->where('path', '.*');
     Route::match(['get', 'post'], '/playbooks/{path?}', [\App\Domains\CRM\Controllers\PlaybookController::class, 'handle'])->where('path', '.*');
     Route::match(['get', 'post'], '/safety/{path?}', [\App\Domains\CRM\Controllers\SafetyController::class, 'handle'])->where('path', '.*');
+    Route::match(['get', 'post'], '/inventory-scan/{path?}', [\App\Domains\CRM\Controllers\InventoryScanController::class, 'handle'])->where('path', '.*');
+    Route::match(['get', 'post'], '/pricing/{path?}', [\App\Domains\CRM\Controllers\PricingController::class, 'handle'])->where('path', '.*');
+    Route::match(['get', 'post'], '/fleet/{path?}', [\App\Domains\CRM\Controllers\Phase9Controller::class, 'handleFleet'])->where('path', '.*');
+    Route::match(['get', 'post'], '/triage/{path?}', [\App\Domains\CRM\Controllers\Phase9Controller::class, 'handleTriage'])->where('path', '.*');
+    Route::match(['get', 'post'], '/voip/{path?}', [\App\Domains\CRM\Controllers\Phase9Controller::class, 'handleVoip'])->where('path', '.*');
+    Route::match(['get', 'post'], '/offline-sync/{path?}', [\App\Domains\CRM\Controllers\Phase9Controller::class, 'handleOfflineSync'])->where('path', '.*');
     Route::match(['get', 'put'], '/visit-calendar/{path?}', [\App\Domains\CRM\Controllers\VisitCalendarController::class, 'handle'])->where('path', '.*');
     Route::get('/health', function () {
         return response()->json(['status' => 'ok', 'service' => 'laravel-api']);
     });
+});
+
+// Feature #23: OpenAPI 3.1 Auto-Generation & Interactive Docs
+Route::get('/docs/json', function () {
+    $paths = [];
+    foreach (Route::getRoutes() as $route) {
+        $uri = '/' . ltrim($route->uri(), '/');
+        if (!str_starts_with($uri, '/api/')) {
+            continue;
+        }
+        foreach ($route->methods() as $method) {
+            $m = strtolower($method);
+            if ($m === 'head' || $m === 'options') {
+                continue;
+            }
+            $paths[$uri][$m] = [
+                'summary' => $route->getActionName(),
+                'responses' => ['200' => ['description' => 'OK']],
+            ];
+        }
+    }
+    return response()->json([
+        'openapi' => '3.1.0',
+        'info' => [
+            'title' => 'Servicing CRM Laravel API',
+            'version' => '1.0.0',
+        ],
+        'paths' => $paths,
+    ]);
+});
+
+Route::get('/docs', function () {
+    $html = '<!DOCTYPE html><html><head><title>Servicing CRM Laravel API Docs</title>'
+        . '<link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css" /></head>'
+        . '<body><div id="swagger-ui"></div>'
+        . '<script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>'
+        . '<script>window.onload=()=>SwaggerUIBundle({url:"/api/docs/json",dom_id:"#swagger-ui"});</script>'
+        . '</body></html>';
+    return response($html, 200)->header('Content-Type', 'text/html');
+});
+
+Route::prefix('v1')->group(function () {
 
     Route::get('/jobs/calendar', [JobController::class, 'calendar']);
     Route::apiResource('jobs', JobController::class)->only(['index', 'store', 'update']);
@@ -78,6 +126,8 @@ Route::prefix('v1')->middleware(['throttle:100,15', \App\Http\Middleware\UsageMe
     // Booking
     Route::get('/booking/slots', [\App\Http\Controllers\Api\BookingController::class, 'slots']);
     Route::post('/booking', [\App\Http\Controllers\Api\BookingController::class, 'store']);
+    Route::post('/booking/{jobId}/reschedule', [\App\Http\Controllers\Api\BookingController::class, 'reschedule']);
+    Route::post('/booking/{jobId}/cancel', [\App\Http\Controllers\Api\BookingController::class, 'cancel']);
 
     // Technicians
     Route::get('/technicians', [TechnicianController::class, 'index']);

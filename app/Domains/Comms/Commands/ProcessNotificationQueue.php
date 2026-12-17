@@ -13,6 +13,31 @@ class ProcessNotificationQueue extends Command
     protected $signature = 'notifications:process';
     protected $description = 'Process the notification queue';
 
+    public static function isWithinQuietHours($start, $end, ?\DateTimeInterface $now = null): bool
+    {
+        if (empty($start) || empty($end)) {
+            return false;
+        }
+        $toMins = static function ($val): ?int {
+            if ($val instanceof \DateTimeInterface) {
+                return ((int) $val->format('H')) * 60 + (int) $val->format('i');
+            }
+            $parts = explode(':', (string) $val);
+            if (count($parts) < 2 || !is_numeric($parts[0]) || !is_numeric($parts[1])) {
+                return null;
+            }
+            return ((int) $parts[0]) * 60 + (int) $parts[1];
+        };
+        $s = $toMins($start);
+        $e = $toMins($end);
+        if ($s === null || $e === null || $s === $e) {
+            return false;
+        }
+        $now = $now ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        $cur = ((int) $now->format('H')) * 60 + (int) $now->format('i');
+        return $s < $e ? ($cur >= $s && $cur < $e) : ($cur >= $s || $cur < $e);
+    }
+
     public function handle(NotificationService $notificationService)
     {
         $notifications = DB::table('notification_queue')
@@ -29,6 +54,18 @@ class ProcessNotificationQueue extends Command
                 ->where('status', 'pending')
                 ->update(['status' => 'processing']);
             if ($claimed === 0) continue;
+
+            if (!empty($notification->customer_id)) {
+                $prefs = DB::table('notification_preferences')
+                    ->where('customer_id', $notification->customer_id)
+                    ->first();
+                if ($prefs && self::isWithinQuietHours($prefs->quiet_hours_start ?? null, $prefs->quiet_hours_end ?? null)) {
+                    DB::table('notification_queue')
+                        ->where('id', $notification->id)
+                        ->update(['status' => 'pending']);
+                    continue;
+                }
+            }
 
             // Honor notification_preferences: opted-out channels are skipped, not sent.
             if (!ConsentService::channelAllowed($notification->customer_id, $notification->channel)) {

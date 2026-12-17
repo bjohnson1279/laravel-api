@@ -42,6 +42,7 @@ namespace Illuminate\Console\Scheduling {
                     public function hourly(): self { $this->e->frequency = 'hourly'; return $this; }
                     public function everyFifteenMinutes(): self { $this->e->frequency = 'everyFifteenMinutes'; return $this; }
                     public function daily(): self { $this->e->frequency = 'daily'; return $this; }
+                    public function dailyAt(string $time): self { $this->e->frequency = "dailyAt:{$time}"; return $this; }
                 };
             }
         }
@@ -299,13 +300,13 @@ namespace {
     $ref = new \ReflectionClass($kernel);
     $cmdsProp = $ref->getProperty('commands');
     $cmdsProp->setAccessible(true);
-    assertOk(count($cmdsProp->getValue($kernel)) === 5, "Console Kernel registers all 5 Artisan commands");
+    assertOk(count($cmdsProp->getValue($kernel)) === 7, "Console Kernel registers all 7 Artisan commands");
 
     $schedMethod = $ref->getMethod('schedule');
     $schedMethod->setAccessible(true);
     $schedule = new Schedule();
     $schedMethod->invoke($kernel, $schedule);
-    assertOk(count($schedule->events) === 4, "Console Kernel schedules all 4 recurring commands");
+    assertOk(count($schedule->events) === 7, "Console Kernel schedules all 7 recurring commands");
     assertOk($schedule->events[0]->command === 'notifications:process' && $schedule->events[0]->frequency === 'everyMinute', "Console Kernel schedules notifications:process everyMinute");
     assertOk($schedule->events[3]->command === 'jobs:generate' && $schedule->events[3]->frequency === 'daily', "Console Kernel schedules jobs:generate daily");
     assertOk($schedule->events[1]->command === 'notifications:pre-visit' && $schedule->events[1]->frequency === 'everyFifteenMinutes', "Console Kernel schedules visit reminders every 15 minutes");

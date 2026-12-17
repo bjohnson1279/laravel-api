@@ -95,8 +95,27 @@ class AnalyticsController extends Controller
                     'Customer' => ($log->job && $log->job->customer) ? $log->job->customer->name : 'Unknown'
                 ];
             }
+        } elseif ($type === 'churn') {
+            $scores = \App\Models\CustomerHealthScore::all();
+            foreach ($scores as $s) {
+                $data[] = [
+                    'Customer' => $s->customer_id,
+                    'Score' => $s->score,
+                    'RiskLevel' => $s->risk_level,
+                    'CalculatedAt' => (string)$s->calculated_at,
+                ];
+            }
+        } elseif ($type === 'territory') {
+            $territories = \App\Models\SalesTerritory::all();
+            foreach ($territories as $t) {
+                $data[] = [
+                    'Territory' => $t->name,
+                    'Active' => (bool)$t->is_active,
+                    'QuotaTarget' => $t->quota_target ?? 0,
+                ];
+            }
         } else {
-            return response()->json(['error' => 'Unsupported report type. Use revenue, productivity, or chemicals.'], 400);
+            return response()->json(['error' => 'Unsupported report type. Use revenue, productivity, chemicals, churn, or territory.'], 400);
         }
         
         if (empty($data)) {
