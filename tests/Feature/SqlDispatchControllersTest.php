@@ -7,6 +7,9 @@ use App\Domains\CRM\Controllers\CatalogController;
 use App\Domains\CRM\Controllers\CommercialController;
 use App\Domains\CRM\Controllers\DeviceController;
 use App\Domains\CRM\Controllers\InspectionController;
+use App\Domains\CRM\Controllers\InventoryScanController;
+use App\Domains\CRM\Controllers\Phase9Controller;
+use App\Domains\CRM\Controllers\PricingController;
 use App\Domains\CRM\Controllers\PlaybookController;
 use App\Domains\CRM\Controllers\ProfitabilityController;
 use App\Domains\CRM\Controllers\RecurringController;
@@ -81,6 +84,13 @@ class SqlDispatchControllersTest extends TestCase
             : Request::create('/api/v1/x', $method, [], [], [], ['CONTENT_TYPE' => 'application/json'], $raw ?? json_encode((object) $body));
         $request->headers->set('Authorization', 'Bearer '.($token ?? self::token()));
         return $request;
+    }
+
+    /** Calls "Class" (handle) or "Class@method" for controllers with one action per route group. */
+    private function invoke(string $controller, Request $request, string $path): mixed
+    {
+        [$class, $method] = explode('@', $controller) + [1 => 'handle'];
+        return (new $class())->$method($request, $path);
     }
 
     private function httpStatus(callable $call): int
@@ -204,6 +214,37 @@ class SqlDispatchControllersTest extends TestCase
             [CallbackController::class, 'callback_api', 'POST', "$id/assess-coverage", 'assess', ['id' => $id]],
             [CallbackController::class, 'callback_api', 'POST', "$id/visit-cost", 'visit_cost', ['id' => $id]],
             [CallbackController::class, 'callback_api', 'POST', "$id/accept-quote", 'accept_quote', ['id' => $id]],
+
+            [PricingController::class, 'pricing_api', 'GET', 'rules', 'list_rules', []],
+            [PricingController::class, 'pricing_api', 'POST', 'rules', 'upsert_rule', []],
+            [PricingController::class, 'pricing_api', 'POST', 'recommend', 'recommend', []],
+            [PricingController::class, 'pricing_api', 'GET', 'margin-analytics', 'margin_analytics', []],
+
+            [InventoryScanController::class, 'inventory_scan_api', 'GET', 'lookup', 'lookup_barcode', []],
+            [InventoryScanController::class, 'inventory_scan_api', 'POST', 'consume', 'scan_consume', []],
+            [InventoryScanController::class, 'inventory_scan_api', 'GET', 'history', 'list_scans', []],
+            [InventoryScanController::class, 'inventory_scan_api', 'POST', "items/$id/barcode", 'assign_barcode', ['id' => $id]],
+
+            [Phase9Controller::class.'@handleFleet', 'fleet_api', 'GET', 'vehicles', 'list_vehicles', []],
+            [Phase9Controller::class.'@handleFleet', 'fleet_api', 'POST', 'vehicles', 'create_vehicle', []],
+            [Phase9Controller::class.'@handleFleet', 'fleet_api', 'GET', 'maintenance', 'list_maintenance', []],
+            [Phase9Controller::class.'@handleFleet', 'fleet_api', 'GET', 'dashboard', 'dashboard', []],
+            [Phase9Controller::class.'@handleFleet', 'fleet_api', 'POST', "vehicles/$id/maintenance", 'log_maintenance', ['id' => $id]],
+            [Phase9Controller::class.'@handleFleet', 'fleet_api', 'POST', "vehicles/$id/telematics", 'ingest_telematics', ['id' => $id]],
+            [Phase9Controller::class.'@handleTriage', 'triage_api', 'GET', 'articles', 'list_articles', []],
+            [Phase9Controller::class.'@handleTriage', 'triage_api', 'POST', 'articles', 'upsert_article', []],
+            [Phase9Controller::class.'@handleTriage', 'triage_api', 'POST', 'message', 'triage', []],
+            [Phase9Controller::class.'@handleTriage', 'triage_api', 'GET', 'sessions', 'list_sessions', []],
+            [Phase9Controller::class.'@handleTriage', 'triage_api', 'POST', "sessions/$id/handoff", 'handoff_to_csr', ['id' => $id]],
+            [Phase9Controller::class.'@handleVoip', 'voip_api', 'GET', 'config', 'dialer_config', []],
+            [Phase9Controller::class.'@handleVoip', 'voip_api', 'POST', 'calls', 'initiate_call', []],
+            [Phase9Controller::class.'@handleVoip', 'voip_api', 'GET', 'calls', 'list_calls', []],
+            [Phase9Controller::class.'@handleVoip', 'voip_api', 'POST', "calls/$id/complete", 'complete_call', ['id' => $id]],
+            [Phase9Controller::class.'@handleOfflineSync', 'offline_sync_api', 'GET', 'map-packs', 'list_map_packs', []],
+            [Phase9Controller::class.'@handleOfflineSync', 'offline_sync_api', 'POST', 'map-packs', 'upsert_map_pack', []],
+            [Phase9Controller::class.'@handleOfflineSync', 'offline_sync_api', 'POST', 'route-bundle', 'prepare_route_bundle', []],
+            [Phase9Controller::class.'@handleOfflineSync', 'offline_sync_api', 'GET', 'route-bundle', 'get_route_bundle', []],
+            [Phase9Controller::class.'@handleOfflineSync', 'offline_sync_api', 'POST', 'events', 'sync_events', []],
         ];
     }
 
@@ -211,7 +252,7 @@ class SqlDispatchControllersTest extends TestCase
     public function test_routes_dispatch_one_sql_call_with_the_verified_identity(string $controller, string $function, string $method, string $path, string $action, array $ids): void
     {
         $this->fake(['answer' => $action]);
-        $response = (new $controller())->handle($this->request($method, ['note' => 'kept']), $path);
+        $response = $this->invoke($controller, $this->request($method, ['note' => 'kept']), $path);
 
         $this->assertSame(200, $response->getStatusCode());
         $this->assertSame(['answer' => $action], $response->getData(true));
@@ -233,6 +274,12 @@ class SqlDispatchControllersTest extends TestCase
             'inspection' => [InspectionController::class, 1500000],
             'playbook' => [PlaybookController::class, 200000],
             'callback' => [CallbackController::class, 1500000],
+            'pricing' => [PricingController::class, 200000, 'rules'],
+            'inventory scan' => [InventoryScanController::class, 200000, 'history'],
+            'fleet' => [Phase9Controller::class.'@handleFleet', 200000, 'vehicles'],
+            'triage' => [Phase9Controller::class.'@handleTriage', 200000, 'articles'],
+            'voip' => [Phase9Controller::class.'@handleVoip', 200000, 'calls'],
+            'offline sync' => [Phase9Controller::class.'@handleOfflineSync', 200000, 'map-packs'],
         ];
     }
 
@@ -242,7 +289,7 @@ class SqlDispatchControllersTest extends TestCase
         $this->fake();
         $id = self::ID;
         foreach ([['DELETE', ''], ['GET', 'nope'], ['POST', "$id/not-an-action"], ['GET', "$id/not-an-action"], ['PATCH', $id]] as [$method, $path]) {
-            $this->assertSame(404, $this->httpStatus(fn () => (new $controller())->handle($this->request($method), $path)), "$method /$path");
+            $this->assertSame(404, $this->httpStatus(fn () => $this->invoke($controller, $this->request($method), $path)), "$method /$path");
         }
         $this->assertSame([], $this->queries);
     }
@@ -252,16 +299,16 @@ class SqlDispatchControllersTest extends TestCase
     {
         $this->fake();
         $raw = json_encode(['blob' => str_repeat('x', $limit)]);
-        $this->assertSame(413, $this->httpStatus(fn () => (new $controller())->handle($this->request('POST', [], null, $raw), '')));
+        $this->assertSame(413, $this->httpStatus(fn () => $this->invoke($controller, $this->request('POST', [], null, $raw), '')));
         $this->assertSame([], $this->queries);
     }
 
     #[DataProvider('controllers')]
-    public function test_sql_errors_map_to_statuses_without_leaking_detail(string $controller): void
+    public function test_sql_errors_map_to_statuses_without_leaking_detail(string $controller, int $limit, string $readPath = ''): void
     {
         foreach (['P0404' => 404, 'P0409' => 409, '22P02' => 400, '23505' => 409, 'XX000' => 500] as $code => $status) {
             $this->fake($this->queryError($code));
-            $response = (new $controller())->handle($this->request('GET'), '');
+            $response = $this->invoke($controller, $this->request('GET'), $readPath);
             $this->assertSame($status, $response->getStatusCode(), "$controller $code");
             if ($controller !== CallbackController::class || !str_starts_with($code, 'P0')) {
                 // Callbacks deliberately pass RAISE messages through; see the test below.
