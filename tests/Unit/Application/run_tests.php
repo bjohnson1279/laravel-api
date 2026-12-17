@@ -21,6 +21,14 @@ namespace Illuminate\Support {
     }
 }
 
+namespace Illuminate\Support\Facades {
+    if (!class_exists(DB::class)) {
+        class DB {
+            public static function transaction(callable $callback): mixed { return $callback(); }
+        }
+    }
+}
+
 namespace App\Models {
     class FakeCollection {
         public function __construct(private array $items = []) {}

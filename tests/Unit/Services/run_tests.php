@@ -367,6 +367,7 @@ namespace App\Models {
         public function whereHas(string $rel, callable $cb): self { return $this; }
         public function orderBy(string $k, string $dir = 'asc'): self { return $this; }
         public function take(int $n): self { return new self(array_slice($this->items, 0, $n)); }
+        public function sum(string $column): float { return array_sum(array_map(fn ($i) => (float) ($i->$column ?? 0), $this->items)); }
         public function get(): self { return $this; }
         public function update(array $attrs): int { return count($this->items); }
     }
@@ -428,13 +429,18 @@ namespace App\Models {
             public static array $seed = [];
             public static array $upserted = [];
             public static function where(string $k, mixed $v): TestCollection {
-                return (new TestCollection(self::$seed))->where($k, $v);
+                $rows = array_map(fn ($row) => (new self())->forceFill((array) $row), self::$seed);
+                return (new TestCollection($rows))->where($k, $v);
             }
+            public function __get(string $name): mixed { return $this->attrs[$name] ?? null; }
             public static function updateOrCreate(array $match, array $vals): object {
                 $row = (object)array_merge($match, $vals);
                 self::$upserted[] = $row;
                 return $row;
             }
+            private array $attrs = [];
+            public function forceFill(array $vals): self { $this->attrs = array_merge($this->attrs, $vals); return $this; }
+            public function save(): bool { self::$upserted[] = (object) $this->attrs; return true; }
         }
     }
 
@@ -470,11 +476,15 @@ namespace App\Models {
             public static array $seed = [];
             public static array $created = [];
             public static function query(): TestCollection { return new TestCollection(self::$seed); }
+            public static function where(string $k, mixed $v): TestCollection { return self::query()->where($k, $v); }
             public static function create(array $vals): object {
                 $row = (object)$vals;
                 self::$created[] = $row;
                 return $row;
             }
+            private array $attrs = [];
+            public function forceFill(array $vals): self { $this->attrs = $vals; return $this; }
+            public function save(): bool { self::create($this->attrs); return true; }
         }
     }
 
@@ -513,6 +523,12 @@ namespace App\Models {
                 self::$upserted[] = $row;
                 return $row;
             }
+            public static function find(string $id): ?self {
+                foreach (self::$seed as $row) if (($row->id ?? null) === $id) return $row;
+                return null;
+            }
+            public function forceFill(array $vals): self { foreach ($vals as $k => $v) { $this->$k = $v; } return $this; }
+            public function save(): bool { self::$upserted[] = $this; return true; }
         }
     }
 
@@ -865,8 +881,13 @@ namespace {
         (object)[
             'id' => 'inv-1', 'job_id' => 'job-1', 'total_amount' => 300.0, 'status' => 'partially_paid',
             'created_at' => '2026-01-15 10:00:00',
-            'payments' => [(object)['status' => 'completed', 'amount' => 100.0], (object)['status' => 'failed', 'amount' => 50.0]],
         ],
+    ];
+    // Invoices have no payments relation: the repository sums completed payments rows.
+    ModelPayment::$seed = [
+        (object)['invoice_id' => 'inv-1', 'status' => 'completed', 'amount' => 100.0],
+        (object)['invoice_id' => 'inv-1', 'status' => 'failed', 'amount' => 50.0],
+        (object)['invoice_id' => 'inv-2', 'status' => 'completed', 'amount' => 75.0],
     ];
     $invRepo = new EloquentInvoiceRepository();
     $foundInv = $invRepo->findById('inv-1', 't-1');
@@ -942,7 +963,7 @@ namespace {
     assertOk($foundAg !== null && $foundAg->getSignature() !== null, "EloquentServiceAgreementRepository findById maps signature");
     assertOk($agRepo->findById('missing', 't-1') === null && count($agRepo->findAll('t-1', 'c-1')) === 1, "EloquentServiceAgreementRepository findById(null) & findAll work");
     $agRepo->save($foundAg);
-    assertOk(count(ModelAgreement::$upserted) === 1, "EloquentServiceAgreementRepository save calls updateOrCreate");
+    assertOk(count(ModelAgreement::$upserted) === 1, "EloquentServiceAgreementRepository save persists the agreement");
 
     // 8f. EloquentTerritoryRepository
     ModelTerritory::$seed = [

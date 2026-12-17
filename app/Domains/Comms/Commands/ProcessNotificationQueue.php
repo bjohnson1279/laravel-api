@@ -33,7 +33,7 @@ class ProcessNotificationQueue extends Command
         if ($s === null || $e === null || $s === $e) {
             return false;
         }
-        $now = $now ?? new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        $now = $now ?? \Carbon\CarbonImmutable::now('UTC');
         $cur = ((int) $now->format('H')) * 60 + (int) $now->format('i');
         return $s < $e ? ($cur >= $s && $cur < $e) : ($cur >= $s || $cur < $e);
     }
