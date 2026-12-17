@@ -17,14 +17,8 @@ class EloquentInvoiceRepository implements InvoiceRepositoryInterface
             return null;
         }
 
-        $paidDollars = 0.0;
-        if (isset($row->payments)) {
-            foreach ($row->payments as $p) {
-                if ($p->status === 'completed') {
-                    $paidDollars += (float) $p->amount;
-                }
-            }
-        }
+        // Invoice has no payments relation, so sum completed payments directly.
+        $paidDollars = (float) \App\Models\Payment::where('invoice_id', $row->id)->where('status', 'completed')->sum('amount');
 
         return new Invoice(
             id: (string) $row->id,

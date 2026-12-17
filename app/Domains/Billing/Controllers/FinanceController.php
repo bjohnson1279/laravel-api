@@ -58,10 +58,11 @@ class FinanceController extends Controller
         return response()->json($quote, 201);
     }
 
-    public function acceptQuote(string $quoteId): JsonResponse
+    public function acceptQuote(Request $request, string $quoteId): JsonResponse
     {
         try {
-            $result = $this->acceptQuoteUseCase->execute($quoteId);
+            // quotes has no tenant column: the new job takes the caller's tenant.
+            $result = $this->acceptQuoteUseCase->execute($quoteId, (string) $request->attributes->get('tenant_id', ''));
             $quote = Quote::findOrFail($quoteId);
             return response()->json($quote);
         } catch (RuntimeException $e) {
