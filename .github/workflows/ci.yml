@@ -1,0 +1,44 @@
+name: Laravel API CI
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, pdo_sqlite, sqlite3
+          coverage: pcov
+          tools: composer:v2
+      - run: composer install --no-interaction --prefer-dist
+      - name: Run native tests with a 95% line-coverage floor
+        env:
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+        run: |
+          vendor/bin/phpunit --fail-on-empty-test-suite --coverage-clover "$RUNNER_TEMP/laravel-clover.xml"
+          php scripts/check-coverage.php "$RUNNER_TEMP/laravel-clover.xml" 95
+      - name: Run standalone domain and controller checks
+        shell: bash
+        run: |
+          set -e
+          shopt -s nullglob
+          for suite in tests/Unit/*/run*.php tests/Unit/Domain/*/run_tests.php; do
+            php "$suite"
+          done
