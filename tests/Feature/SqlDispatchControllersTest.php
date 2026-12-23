@@ -284,7 +284,7 @@ class SqlDispatchControllersTest extends TestCase
     }
 
     #[DataProvider('controllers')]
-    public function test_unknown_paths_are_404_without_touching_sql(string $controller): void
+    public function test_unknown_paths_are_404_without_touching_sql(string $controller, int $limit, string $readPath = ''): void
     {
         $this->fake();
         $id = self::ID;
@@ -295,7 +295,7 @@ class SqlDispatchControllersTest extends TestCase
     }
 
     #[DataProvider('controllers')]
-    public function test_oversized_bodies_are_rejected_before_sql(string $controller, int $limit): void
+    public function test_oversized_bodies_are_rejected_before_sql(string $controller, int $limit, string $readPath = ''): void
     {
         $this->fake();
         $raw = json_encode(['blob' => str_repeat('x', $limit)]);
